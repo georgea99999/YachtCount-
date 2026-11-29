@@ -18,3 +18,6 @@
 - Keep optional inventory brand/size separate from the product name and share product display/search helpers across stock views; metadata stays searchable and survives cloud reloads and restores.
 - Derive locker audit status from server-validated fully counted boxes in saved stock takes, matching stable item IDs; partial and legacy records cannot falsely mark a locker checked.
 - Existing-entry editors use the shared serialized autosave hook, flush before closing, and retain drafts on failure; creation remains explicit to prevent accidental entries.
+
+- Store hierarchy lives on vessel-scoped inventory_stores and custom_boxes.store_id; boxes retain vessel-unique names for compatible history/count references, and items inherit their store through their box. Admins own store management; legacy boxes remain unassigned until explicitly placed.
+- Page inventory reads in stable ID order and use searchable box pickers for large hierarchies so lists are not truncated at the Data API row limit.

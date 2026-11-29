@@ -1,3 +1,5 @@
+import { InventoryBox, InventoryStore, itemsInStore } from '@/lib/inventoryStores';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ProductName from './ProductName';
 import { stockProductLabel } from '@/lib/stockProduct';
 import { useEffect, useMemo, useState } from 'react';
@@ -17,11 +19,16 @@ interface Props {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   items: StockItem[];
+  stores?: InventoryStore[];
+  storeBoxes?: InventoryBox[];
+  selectedStore?: string;
   onSetQuantity: (id: string, value: number) => void;
   vesselName?: string;
 }
 
-const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }: Props) => {
+const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], storeBoxes=[], selectedStore='', onSetQuantity, vesselName }: Props) => {
+  const [countStore,setCountStore]=useState(selectedStore);
+  const items=useMemo(()=>itemsInStore(sourceItems,storeBoxes,countStore),[sourceItems,storeBoxes,countStore]);
   const [view, setView] = useState<'count' | 'summary' | 'history' | 'lockers'>('count');
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   const [expected, setExpected] = useState<Record<string, number>>({});
@@ -37,6 +44,7 @@ const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }:
 
   useEffect(() => {
     if (!open) return;
+    setCountStore(selectedStore);
     setView('count'); setBoxIndex(0); setCounted({}); setDrafts({}); setSaved(null);
     setStartedAt(new Date().toISOString());
     setExpected(Object.fromEntries(items.map(i => [i.id, i.quantity])));
@@ -47,7 +55,7 @@ const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }:
   const box = boxes[boxIndex];
   const boxItems = useMemo(() => sortInventoryItems(items.filter(i => i.box === box)), [items, box]);
   const total = items.length;
-  const done = Object.keys(counted).length;
+  const done = items.filter(i=>counted[i.id] !== undefined).length;
 
   const record = (item: StockItem, value: number) => {
     const v = Math.max(0, Math.floor(value));
@@ -63,7 +71,7 @@ const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }:
     if (Number.isFinite(n)) record(item, n);
   };
 
-  const lines = (): StockTakeLine[] => items.filter(i => counted[i.id] !== undefined).map(i => ({
+  const lines = (): StockTakeLine[] => sourceItems.filter(i => counted[i.id] !== undefined).map(i => ({
     itemId: i.id, name: stockProductLabel(i), box: i.box, expected: expected[i.id] ?? i.quantity, counted: counted[i.id],
   }));
 
@@ -106,6 +114,7 @@ const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }:
           <DialogTitle className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-primary" />{view === 'lockers' ? 'Locker status' : 'Stock Take Mode'}</DialogTitle>
         </DialogHeader>
 
+        {view === 'count' && stores.length > 0 && <Select value={countStore || 'all'} onValueChange={v=>{setCountStore(v==='all'?'':v);setBoxIndex(0);}}><SelectTrigger aria-label="Count store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All stores</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select>}
         {view === 'count' && (
           total === 0 ? <><p className="text-sm text-muted-foreground py-6 text-center">Add items before starting a stock take.</p><Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 self-start"><ListChecks className="h-4 w-4" />Locker status</Button></> : <>
             <div className="space-y-1">
@@ -179,11 +188,11 @@ const StockTakeMode = ({ open, onOpenChange, items, onSetQuantity, vesselName }:
             {statusLoading ? <p className="p-4 text-sm text-muted-foreground">Loading locker status…</p>
               : statusError ? <div className="p-4 space-y-2"><p className="text-sm text-destructive">Could not load locker status.</p><Button variant="outline" size="sm" onClick={loadLockerStatus}>Try again</Button></div>
               : lockerStatus.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No boxes added yet.</p>
-              : lockerStatus.map(status => {
+              : lockerStatus.filter(status=>!countStore || storeBoxes.some(b=>b.name===status.box && (countStore==='unassigned' ? !b.store_id : b.store_id===countStore))).sort((a,b)=>{const aStore=storeBoxes.find(x=>x.name===a.box)?.store_id;const bStore=storeBoxes.find(x=>x.name===b.box)?.store_id;return (stores.find(s=>s.id===aStore)?.name ?? '').localeCompare(stores.find(s=>s.id===bStore)?.name ?? '') || a.box.localeCompare(b.box,undefined,{numeric:true});}).map(status => {
                 const index = boxes.indexOf(status.box);
                 return <div key={status.box} className="flex flex-wrap items-center gap-3 p-3">
                   <div className="flex-1 min-w-[150px]">
-                    <p className="font-semibold text-sm break-words">{status.box}</p>
+                    <p className="font-semibold text-sm break-words">{!countStore && storeBoxes.length > 0 ? `${stores.find(s=>s.id===storeBoxes.find(b=>b.name===status.box)?.store_id)?.name ?? 'Unassigned'} · ${status.box}` : status.box}</p>
                     <p className="text-xs text-muted-foreground mt-1">{status.finished_at ? <>Last counted: <time dateTime={status.finished_at} title={fmt(status.finished_at)}>{fmt(status.finished_at)}</time><span className="block mt-0.5">By {status.counted_by_username ?? 'Not recorded'}</span></> : 'Not yet counted'}</p>
                   </div>
                   <Button variant="outline" size="sm" disabled={index < 0} onClick={() => { setBoxIndex(index); setView('count'); }} className="gap-1"><ClipboardCheck className="h-4 w-4" />{index < 0 ? 'Empty box' : 'Count this box'}</Button>

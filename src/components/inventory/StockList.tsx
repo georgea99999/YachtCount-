@@ -1,3 +1,6 @@
+import StoreManagement from './StoreManagement';
+import BoxPicker from './BoxPicker';
+import { InventoryBox, InventoryStore } from '@/lib/inventoryStores';
 import { StockEdit, stockMatchesSearch, stockProductLabel } from '@/lib/stockProduct';
 import { isLowStock } from '@/lib/lowStock';
 import { useState, useMemo } from 'react';
@@ -27,6 +30,11 @@ import SendToDeckOrderDialog from './SendToDeckOrderDialog';
 
 interface StockListProps {
   items: StockItem[];
+  allVesselItems?: StockItem[];
+  hierarchy?: { stores: InventoryStore[]; boxes: InventoryBox[]; saveStore: (name:string,id?:string,order?:number)=>Promise<boolean>; assignBox:(name:string,store:string)=>Promise<boolean> };
+  selectedStore?: string;
+  onStoreChange?: (value:string)=>void;
+  canManageStores?: boolean;
   allItems: StockItem[];
   searchTerm: string;
   selectedBox: string;
@@ -48,6 +56,7 @@ type SortOption = InventorySort;
 const StockList = ({
   items,
   allItems,
+  allVesselItems = allItems, hierarchy, selectedStore = '', onStoreChange, canManageStores = false,
   searchTerm,
   selectedBox,
   onBoxChange,
@@ -62,6 +71,7 @@ const StockList = ({
   usageHistory = [],
   onImportItems,
 }: StockListProps) => {
+  const [manageStoresOpen,setManageStoresOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [stockTakeOpen, setStockTakeOpen] = useState(false);
   const [selectedItemForOrder, setSelectedItemForOrder] = useState<StockItem | null>(null);
@@ -96,7 +106,7 @@ const StockList = ({
 
     const tableRows = sortedBoxes.map(box => 
       sortInventoryItems(groupedForPDF[box]).map(item => 
-        '<tr><td>' + stockProductLabel(item).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c)) + '</td><td>' + item.box + '</td><td>' + item.quantity + '</td></tr>'
+        '<tr><td>' + stockProductLabel(item).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c)) + '</td><td>' + (hierarchy?.stores.find(s=>s.id===hierarchy.boxes.find(b=>b.name===item.box)?.store_id)?.name ?? 'Unassigned').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c)) + '</td><td>' + item.box.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c)) + '</td><td>' + item.quantity + '</td></tr>'
       ).join('')
     ).join('');
 
@@ -149,6 +159,7 @@ const StockList = ({
           <thead>
             <tr>
               <th>Product</th>
+              <th>Store / Section</th>
               <th>Box</th>
               <th>Quantity</th>
             </tr>
@@ -212,13 +223,15 @@ const StockList = ({
   // Box names in the order they appear in the data (used for manual drag reorder)
   const boxNamesInDataOrder = useMemo(() => {
     const order: string[] = [];
+    const scopedBoxes = hierarchy?.boxes.filter(b => !selectedStore || (selectedStore === 'unassigned' ? !b.store_id : b.store_id === selectedStore)).map(b=>b.name) ?? [];
+    scopedBoxes.forEach(name=>order.push(name));
     allItems.forEach(item => {
       if (!order.includes(item.box)) {
         order.push(item.box);
       }
     });
     return order;
-  }, [allItems]);
+  }, [allItems, hierarchy?.boxes, selectedStore]);
 
   // Box chips and the item edit dropdown list alphabetically
   const allBoxNames = useMemo(() => sortBoxNames(boxNamesInDataOrder), [boxNamesInDataOrder]);
@@ -228,7 +241,7 @@ const StockList = ({
     const byBox = new Map(Object.entries(groupedItems));
     return sortBoxNames(boxNamesInDataOrder)
       .filter(box => byBox.has(box))
-      .map(box => [box, byBox.get(box)!] as [string, StockItem[]]);
+      .flatMap(box => { const entries=byBox.get(box); return entries ? [[box,entries] as [string,StockItem[]]] : []; });
   }, [groupedItems, boxNamesInDataOrder]);
 
   const outOfStock = allItems.filter(i => i.quantity <= 0).length;
@@ -254,6 +267,10 @@ const StockList = ({
         </p>
       </div>
 
+      {hierarchy && <div className="px-4 pt-3 flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-[180px]"><Select value={selectedStore || 'all'} onValueChange={v => onStoreChange?.(v === 'all' ? '' : v)}><SelectTrigger aria-label="Inventory store"><SelectValue placeholder="All stores" /></SelectTrigger><SelectContent><SelectItem value="all">All stores</SelectItem>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select></div>
+        {canManageStores && <Button variant="outline" size="sm" onClick={()=>setManageStoresOpen(true)}>Manage stores</Button>}
+      </div>}
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 pb-2">
         {stats.map(({ label, value, icon: Icon, alert, warn }) => {
@@ -293,7 +310,7 @@ const StockList = ({
       </div>
 
       {/* Box chips */}
-      {allBoxNames.length > 0 && (
+      {allBoxNames.length > 12 ? <div className="px-4 py-2"><BoxPicker label="Select box" value={activeBox || 'All boxes'} options={['All boxes',...allBoxNames]} onChange={v=>{setOutOfStockOnly(false);setLowStockOnly(false);onBoxChange(v==='All boxes'?'all':v);}} /></div> : allBoxNames.length > 0 && (
         <div className="flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
           {['', ...allBoxNames].map(box => {
             const isActive = !outOfStockOnly && !lowStockOnly && activeBox === box;
@@ -401,7 +418,8 @@ const StockList = ({
                 onEditItem={onEditItem}
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
-                allBoxNames={allBoxNames}
+                stores={hierarchy?.stores} storeBoxes={hierarchy?.boxes}
+                allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
               />
             ))
           ) : searchTerm ? (
@@ -416,7 +434,8 @@ const StockList = ({
                 onEditItem={onEditItem}
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
-                allBoxNames={allBoxNames}
+                stores={hierarchy?.stores} storeBoxes={hierarchy?.boxes}
+                allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
                 showBox
               />
             ))
@@ -425,7 +444,7 @@ const StockList = ({
               <div key={box} className="mt-4 first:mt-0">
                 <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-border bg-secondary px-3 py-2.5">
                   <span aria-hidden="true" className="h-4 w-1 shrink-0 rounded-full bg-accent" />
-                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-foreground">{box}</span>
+                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-foreground">{!selectedStore && hierarchy ? `${hierarchy.stores.find(s=>s.id===hierarchy.boxes.find(b=>b.name===box)?.store_id)?.name ?? 'Unassigned'} · ${box}` : box}</span>
                 </div>
                 {boxItems.map(item => (
                   <StockItemRow
@@ -438,7 +457,8 @@ const StockList = ({
                     onEditItem={onEditItem}
                     onSelect={handleSelectForOrder}
                     usageHistory={usageHistory}
-                    allBoxNames={allBoxNames}
+                stores={hierarchy?.stores} storeBoxes={hierarchy?.boxes}
+                    allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
                   />
                 ))}
               </div>
@@ -448,8 +468,9 @@ const StockList = ({
       </div>
       </div>
 
+      {hierarchy && <StoreManagement open={manageStoresOpen} onOpenChange={setManageStoresOpen} stores={hierarchy.stores} boxes={hierarchy.boxes} saveStore={hierarchy.saveStore} assignBox={hierarchy.assignBox} />}
       {importOpen && <ImportInventoryDialog open={importOpen} onOpenChange={setImportOpen} onImport={onImportItems} />}
-      <StockTakeMode open={stockTakeOpen} onOpenChange={setStockTakeOpen} items={allItems} onSetQuantity={onUpdateQuantityDirect} />
+      <StockTakeMode open={stockTakeOpen} onOpenChange={setStockTakeOpen} items={allVesselItems} stores={hierarchy?.stores} storeBoxes={hierarchy?.boxes} selectedStore={selectedStore} onSetQuantity={onUpdateQuantityDirect} />
 
       {/* Send to Deck Order Dialog */}
       <SendToDeckOrderDialog

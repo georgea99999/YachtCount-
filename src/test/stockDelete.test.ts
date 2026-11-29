@@ -67,6 +67,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     const builder = {
       select: () => builder,
       order: () => builder,
+      range: () => builder,
       eq: (field: string, value: string) => {
         if (field === 'id') idFilter = value;
         return builder;

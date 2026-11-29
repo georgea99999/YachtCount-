@@ -1,5 +1,8 @@
 // @refresh reset
 import { useEffect, useState } from 'react';
+import { useInventoryStores } from '@/hooks/useInventoryStores';
+import { itemsInStore } from '@/lib/inventoryStores';
+import { InventoryImportItem } from '@/lib/inventoryImport';
 import { TabType } from '@/types/inventory';
 import { useInventory } from '@/hooks/useInventory';
 import { useDeckOrder } from '@/hooks/useDeckOrder';
@@ -21,6 +24,8 @@ interface IndexProps {
 
 const Index = ({ onLogout }: IndexProps) => {
   const {crew,loading:crewLoading,refresh:refreshCrew}=useCrew();
+  const hierarchy = useInventoryStores(crew?.vesselId);
+  const [selectedStore, setSelectedStore] = useState('');
   const [activeTab, setActiveTab] = useState<TabType>('stock');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -74,6 +79,26 @@ const Index = ({ onLogout }: IndexProps) => {
     deleteOrderItem,
     clearOrderItems,
   } = useDeckOrder(crew?.vesselId);
+
+  const scopedStock = itemsInStore(stockItems, hierarchy.boxes, selectedStore);
+  const changeStore = (value: string) => { setSelectedStore(value); setSelectedBox(''); };
+  const importItems = async (rows: InventoryImportItem[]) => {
+    const assignments = new Map<string, string>();
+    for (const row of rows) {
+      const store = row.store ? hierarchy.stores.find(s => s.name.toLowerCase() === row.store?.toLowerCase()) : undefined;
+      if (row.store && !store) { toast.error(`Create store “${row.store}” before importing.`); return false; }
+      const target = store?.id ?? (selectedStore === 'unassigned' ? '' : selectedStore);
+      const box = hierarchy.boxes.find(b => b.name === row.box);
+      if ((assignments.has(row.box) && assignments.get(row.box) !== target) || (box && (box.store_id ?? '') !== target && (row.store || selectedStore))) {
+        toast.error(`Box “${row.box}” belongs to another store. Move it in Manage stores first.`); return false;
+      }
+      assignments.set(row.box, box?.store_id ?? target);
+    }
+    for (const [name, store] of assignments) {
+      if (!hierarchy.boxes.some(b => b.name === name) && !await hierarchy.createBox(name, store)) return false;
+    }
+    const result = await addStockItems(rows); await hierarchy.refresh(); return result;
+  };
 
   const handleBoxChange = (value: string) => {
     setSelectedBox(value === 'all' ? '' : value);
@@ -129,8 +154,13 @@ const Index = ({ onLogout }: IndexProps) => {
           <div className="flex-1 overflow-hidden">
             {activeTab === 'stock' && (
               <StockList
-                items={filteredItems}
-                allItems={stockItems}
+                items={itemsInStore(filteredItems, hierarchy.boxes, selectedStore)}
+                allItems={scopedStock}
+                allVesselItems={stockItems}
+                hierarchy={hierarchy}
+                selectedStore={selectedStore}
+                onStoreChange={changeStore}
+                canManageStores={crew.owner}
                 searchTerm={searchTerm}
                 selectedBox={selectedBox}
                 onBoxChange={handleBoxChange}
@@ -139,11 +169,11 @@ const Index = ({ onLogout }: IndexProps) => {
                 onEditItem={editStockItem}
                 onDelete={deleteStockItem}
                 canDelete={crew.canDeleteItems}
-                totalItems={totalItems}
-                totalQuantity={totalQuantity}
+                totalItems={scopedStock.length}
+                totalQuantity={scopedStock.reduce((sum,i)=>sum+i.quantity,0)}
                 onSendToDeckOrder={handleSendToDeckOrder}
                 usageHistory={usageHistory}
-                onImportItems={addStockItems}
+                onImportItems={importItems}
               />
             )}
 
@@ -178,10 +208,15 @@ const Index = ({ onLogout }: IndexProps) => {
           onAddItems={addStockItems}
           customBoxes={customBoxes}
           existingBoxes={Array.from(new Set(stockItems.map(i => i.box)))}
-          onAddCustomBox={addCustomBox}
+          onAddCustomBox={async name => { await hierarchy.createBox(name, selectedStore === 'unassigned' ? '' : selectedStore); }}
+          stores={hierarchy.stores}
+          storeBoxes={hierarchy.boxes}
+          selectedStore={selectedStore}
+          onCreateStore={crew.owner ? hierarchy.saveStore : undefined}
+          onCreateStoreBox={hierarchy.createBox}
           canDeleteBoxes={crew.owner}
-          onDeleteBox={deleteBox}
-          onRenameBox={renameBox}
+          onDeleteBox={async name => { const result=await deleteBox(name); await hierarchy.refresh(); return result; }}
+          onRenameBox={async (oldName,newName) => { await renameBox(oldName,newName); await hierarchy.refresh(); }}
         />
       )}
 

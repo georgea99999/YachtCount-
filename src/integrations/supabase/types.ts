@@ -66,6 +66,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          store_id: string | null
           user_id: string | null
           vessel_id: string | null
         }
@@ -73,6 +74,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          store_id?: string | null
           user_id?: string | null
           vessel_id?: string | null
         }
@@ -80,10 +82,18 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          store_id?: string | null
           user_id?: string | null
           vessel_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "custom_boxes_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_stores"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "custom_boxes_vessel_id_fkey"
             columns: ["vessel_id"]
@@ -186,6 +196,35 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "deck_orders_vessel_id_fkey"
+            columns: ["vessel_id"]
+            isOneToOne: false
+            referencedRelation: "vessels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_stores: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          vessel_id: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          vessel_id?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          vessel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_stores_vessel_id_fkey"
             columns: ["vessel_id"]
             isOneToOne: false
             referencedRelation: "vessels"
@@ -547,6 +586,10 @@ export type Database = {
           counted_by_username: string
           finished_at: string
         }[]
+      }
+      rename_inventory_box: {
+        Args: { new_name: string; old_name: string }
+        Returns: undefined
       }
       reset_vessel_password: {
         Args: { new_password: string; vid: string }

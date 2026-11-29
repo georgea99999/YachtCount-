@@ -3,6 +3,15 @@ import { StockItem, UsageEntry, Notification } from '@/types/inventory';
 import { StockDetails, StockEdit, stockMatchesSearch } from '@/lib/stockProduct';
 import { supabase } from '@/integrations/supabase/client';
 
+const loadAllStock = async () => {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase.from('stock_items').select('*').order('id').range(offset, offset + 999);
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) return { data: rows, error: null };
+  }
+};
 const getUserId = async () => {
   const { data: { user } } = await supabase.auth.getUser();
   return user?.id ?? null;
@@ -28,10 +37,7 @@ export function useInventory(vesselId?: string) {
       setStorageKey(key);
       
       // Load stock items
-      const { data: stockData, error: stockError } = await supabase
-        .from('stock_items')
-        .select('*')
-        .order('sort_order', { ascending: true });
+      const { data: stockData, error: stockError } = await loadAllStock();
 
       if (stockError) {
         console.error('Error loading stock items:', stockError);
@@ -103,10 +109,7 @@ export function useInventory(vesselId?: string) {
         },
         async () => {
           // Reload stock items on any change
-          const { data } = await supabase
-            .from('stock_items')
-            .select('*')
-            .order('sort_order', { ascending: true });
+          const { data } = await loadAllStock();
           
           if (data) {
             setStockItems(data.map(item => ({
@@ -485,24 +488,9 @@ export function useInventory(vesselId?: string) {
   const renameBox = useCallback(async (oldName: string, newName: string) => {
     if (!newName.trim() || oldName === newName) return;
 
-    // Update stock_items
-    const { error: stockErr } = await supabase
-      .from('stock_items')
-      .update({ box: newName })
-      .eq('box', oldName);
-
-    if (stockErr) {
-      console.error('Error renaming box in stock_items:', stockErr);
-      return;
-    }
-
-    // Update custom_boxes if it was a custom box
-    const userId = await getUserId();
-    if (customBoxes.includes(oldName)) {
-      await supabase.from('custom_boxes').delete().eq('name', oldName);
-      await supabase.from('custom_boxes').insert({ name: newName, user_id: userId });
-      setCustomBoxes(prev => prev.map(b => b === oldName ? newName : b));
-    }
+    const { error } = await supabase.rpc('rename_inventory_box', { old_name: oldName, new_name: newName.trim() });
+    if (error) { throw error; }
+    setCustomBoxes(prev => prev.map(b => b === oldName ? newName.trim() : b));
 
     // Update local state
     setStockItems(prev => prev.map(i => i.box === oldName ? { ...i, box: newName } : i));

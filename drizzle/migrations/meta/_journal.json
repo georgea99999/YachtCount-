@@ -155,6 +155,13 @@
       "when": 1795069587938,
       "tag": "0021_locker_count_status",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795953949719,
+      "tag": "0022_inventory_stores",
+      "breakpoints": true
     }
   ]
 }

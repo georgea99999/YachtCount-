@@ -1,3 +1,5 @@
+import BoxPicker from './BoxPicker';
+import { InventoryBox, InventoryStore, boxesInStore } from '@/lib/inventoryStores';
 import ProductName from './ProductName';
 import { StockEdit } from '@/lib/stockProduct';
 import { groupHistoryByMinute } from '@/lib/historyGroups';
@@ -35,6 +37,8 @@ interface StockItemProps {
   onSelect?: (id: string) => void;
   usageHistory?: UsageEntry[];
   allBoxNames?: string[];
+  stores?: InventoryStore[];
+  storeBoxes?: InventoryBox[];
   showBox?: boolean;
 }
 
@@ -48,9 +52,12 @@ const StockItemRow = ({
   isSelected,
   onSelect,
   usageHistory = [],
-  allBoxNames = [],
+  allBoxNames = [], stores=[], storeBoxes=[],
   showBox = false,
 }: StockItemProps) => {
+  const [editStore,setEditStore] = useState(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
+  const chooseStore = (value:string) => { setEditStore(value === 'unassigned' ? '' : value); };
+  const editBoxOptions = storeBoxes.length ? boxesInStore(storeBoxes,editStore || 'unassigned') : allBoxNames;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -88,6 +95,7 @@ const StockItemRow = ({
     setEditBrand(item.brand ?? '');
     setEditSize(item.size ?? '');
     setEditBox(item.box);
+    setEditStore(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setIsEditing(true);
   };
@@ -98,6 +106,7 @@ const StockItemRow = ({
     setEditBrand(item.brand ?? '');
     setEditSize(item.size ?? '');
     setEditBox(item.box);
+    setEditStore(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setHistoryExpanded(false);
     setDetailsOpen(true);
@@ -202,16 +211,8 @@ const StockItemRow = ({
             <Input aria-label="Brand" placeholder="Brand (optional)" value={editBrand} onChange={e => setEditBrand(e.target.value)} />
             <Input aria-label="Size / Unit" placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} />
           </div>
-          <Select value={editBox} onValueChange={setEditBox}>
-            <SelectTrigger className="w-full h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-60 bg-popover">
-              {allBoxNames.map(box => (
-                <SelectItem key={box} value={box}>{box}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {stores.length > 0 && <Select value={editStore||'unassigned'} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
+          <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} />
         </div>
         <div className="flex items-center justify-end gap-2">
           <EditSaveStatus status={autosave.status} onRetry={() => void autosave.flush()} />
@@ -330,15 +331,11 @@ const StockItemRow = ({
               <div className="space-y-1"><Label htmlFor={`brand-${item.id}`}>Brand</Label><Input id={`brand-${item.id}`} placeholder="Optional" value={editBrand} onChange={e => setEditBrand(e.target.value)} disabled={closing || !onEditItem} /></div>
               <div className="space-y-1"><Label htmlFor={`size-${item.id}`}>Size / Unit</Label><Input id={`size-${item.id}`} placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} disabled={closing || !onEditItem} /></div>
             </div>
+            {stores.length > 0 && <div className="space-y-1"><Label>Store / Section</Label><Select value={editStore||'unassigned'} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>}
             <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0 space-y-1">
               <Label className="block min-h-10 sm:min-h-0" htmlFor={`box-${item.id}`}>Box / location</Label>
-              <Select value={editBox} onValueChange={setEditBox} disabled={closing || !onEditItem}>
-                <SelectTrigger id={`box-${item.id}`} className="w-full [&>span]:truncate"><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-60 bg-popover">
-                  {Array.from(new Set([item.box, ...allBoxNames])).map(box => <SelectItem key={box} value={box}>{box}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} />
             </div>
             <div className="min-w-0 space-y-1">
               <Label className="block min-h-10 sm:min-h-0" htmlFor={`details-min-${item.id}`}>Minimum stock alert</Label>

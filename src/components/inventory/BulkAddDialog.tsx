@@ -1,3 +1,5 @@
+import BoxPicker from './BoxPicker';
+import { InventoryBox, InventoryStore, boxesInStore } from '@/lib/inventoryStores';
 import { StockDetails } from '@/lib/stockProduct';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -27,11 +29,16 @@ interface BulkRow {
   size: string;
   quantity: number;
   box: string;
+  store: string;
 }
 
 interface BulkAddDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  stores?: InventoryStore[];
+  storeBoxes?: InventoryBox[];
+  selectedStore?: string;
+  onCreateStoreBox?: (name:string,store:string)=>Promise<boolean>;
   existingBoxes: string[];
   customBoxes: string[];
   onAddCustomBox: (boxName: string) => void;
@@ -39,11 +46,12 @@ interface BulkAddDialogProps {
 }
 
 let nextRowId = 1;
-const emptyRow = (): BulkRow => ({ id: nextRowId++, name: '', brand: '', size: '', quantity: 1, box: '' });
+const emptyRow = (): BulkRow => ({ id: nextRowId++, name: '', brand: '', size: '', quantity: 1, box: '', store: '' });
 
 const BulkAddDialog = ({
   open,
   onOpenChange,
+  stores=[], storeBoxes=[], selectedStore='', onCreateStoreBox,
   existingBoxes,
   customBoxes,
   onAddCustomBox,
@@ -73,10 +81,10 @@ const BulkAddDialog = ({
     }
   };
 
-  const handleCreateBox = () => {
+  const handleCreateBox = async () => {
     const name = newBoxName.trim();
     if (!name) return;
-    onAddCustomBox(name);
+    if(onCreateStoreBox){ if(!await onCreateStoreBox(name, rows.find(r=>r.id===pendingRowId)?.store || selectedStore))return; } else onAddCustomBox(name);
     if (pendingRowId !== null) updateRow(pendingRowId, { box: name });
     setNewBoxName('');
     setPendingRowId(null);
@@ -121,20 +129,8 @@ const BulkAddDialog = ({
                   min={1}
                   className="w-16 shrink-0"
                 />
-                <Select value={row.box} onValueChange={(v) => handleBoxChange(row.id, v)}>
-                  <SelectTrigger className="w-32 shrink-0">
-                    <SelectValue placeholder="Box..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60 bg-popover">
-                    {allBoxOptions.map(box => (
-                      <SelectItem key={box} value={box}>{box}</SelectItem>
-                    ))}
-                    <Separator className="my-1" />
-                    <SelectItem value="__create_new__" className="text-accent font-medium">
-                      + Create New Box
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="w-40 min-w-0"><Select value={row.store || selectedStore || 'unassigned'} onValueChange={v=>updateRow(row.id,{store:v==='unassigned'?'':v,box:''})}><SelectTrigger aria-label={`Store row ${idx+1}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
+                <div className="w-40 min-w-0"><BoxPicker value={row.box} options={storeBoxes.length ? boxesInStore(storeBoxes,row.store || selectedStore || 'unassigned') : allBoxOptions} onChange={v=>updateRow(row.id,{box:v})} label={`Box row ${idx+1}`} /></div><Button variant="ghost" size="icon" title="Create box" aria-label={`Create box row ${idx+1}`} onClick={()=>handleBoxChange(row.id,'__create_new__')}><Plus className="h-4 w-4" /></Button>
                 <Button
                   variant="ghost"
                   size="icon"

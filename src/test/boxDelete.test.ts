@@ -8,6 +8,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     const builder = {
       select: () => builder,
       order: () => builder,
+      range: () => builder,
       then: (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null, data: table === 'stock_items'
         ? [{ id: 'stock-1', name: 'Line', quantity: 0, box: 'Occupied locker' }]
         : table === 'custom_boxes' ? [{ name: 'Old locker' }, { name: 'Occupied locker' }] : [] }).then(resolve),

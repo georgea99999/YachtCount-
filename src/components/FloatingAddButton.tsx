@@ -1,3 +1,6 @@
+import BoxPicker from '@/components/inventory/BoxPicker';
+import { boxesInStore, InventoryBox, InventoryStore } from '@/lib/inventoryStores';
+import { useEffect } from 'react';
 import { StockDetails } from '@/lib/stockProduct';
 import { useState } from 'react';
 import { Plus, X, Table2, Trash2, Pencil, Check } from 'lucide-react';
@@ -25,6 +28,11 @@ import BulkAddDialog from '@/components/inventory/BulkAddDialog';
 interface FloatingAddButtonProps {
   onAddItem: (name: string, quantity: number, box: string, details?: StockDetails) => void;
   onAddItems: (items: ({ name: string; quantity: number; box: string } & StockDetails)[]) => void;
+  stores?: InventoryStore[];
+  storeBoxes?: InventoryBox[];
+  selectedStore?: string;
+  onCreateStore?: (name:string)=>Promise<boolean>;
+  onCreateStoreBox?: (name:string,store:string)=>Promise<boolean>;
   customBoxes: string[];
   existingBoxes: string[];
   onAddCustomBox: (boxName: string) => void;
@@ -33,7 +41,11 @@ interface FloatingAddButtonProps {
   onRenameBox?: (oldName: string, newName: string) => void;
 }
 
-const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, onAddCustomBox, canDeleteBoxes, onDeleteBox, onRenameBox }: FloatingAddButtonProps) => {
+const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, onAddCustomBox, canDeleteBoxes, onDeleteBox, onRenameBox, stores = [], storeBoxes = [], selectedStore = '', onCreateStore, onCreateStoreBox }: FloatingAddButtonProps) => {
+  const [itemStore,setItemStore]=useState(selectedStore === 'unassigned' ? '' : selectedStore);
+  useEffect(()=>{setItemStore(selectedStore === 'unassigned' ? '' : selectedStore);setNewItemBox('');},[selectedStore]);
+  const [createStoreOpen,setCreateStoreOpen]=useState(false);
+  const [storeName,setStoreName]=useState('');
   const [showForm, setShowForm] = useState(false);
   const [showBulkDialog, setShowBulkDialog] = useState(false);
   const [newItemName, setNewItemName] = useState('');
@@ -67,11 +79,11 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
     }
   };
 
-  const handleRenameBox = () => {
+  const handleRenameBox = async () => {
     const oldName = boxToRename;
     const next = boxRenameValue.trim();
     if (oldName && next && next !== oldName && onRenameBox) {
-      onRenameBox(oldName, next);
+      try { await onRenameBox(oldName, next); } catch { toast.error('Could not rename box'); return; }
       if (newItemBox === oldName) setNewItemBox(next);
       toast.success(`Renamed "${oldName}" to "${next}"`);
     }
@@ -88,9 +100,9 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
     }
   };
 
-  const handleCreateBox = () => {
+  const handleCreateBox = async () => {
     if (newBoxName.trim()) {
-      onAddCustomBox(newBoxName.trim());
+      if (onCreateStoreBox) { if (!await onCreateStoreBox(newBoxName.trim(),itemStore)) return; } else onAddCustomBox(newBoxName.trim());
       setNewItemBox(newBoxName.trim());
       setNewBoxName('');
       setShowCreateBoxDialog(false);
@@ -139,6 +151,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               <div className="space-y-2"><Label htmlFor="new-stock-brand">Brand</Label><Input id="new-stock-brand" placeholder="Optional" value={brand} onChange={e => setBrand(e.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="new-stock-size">Size / Unit</Label><Input id="new-stock-size" placeholder="e.g. 500ml" value={size} onChange={e => setSize(e.target.value)} /></div>
             </div>
+            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Store / Section</Label><Select value={itemStore || 'unassigned'} onValueChange={v=>{setItemStore(v==='unassigned'?'':v);setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select></div>{onCreateStore && <Button type="button" variant="outline" size="icon" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
             <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
               <div className="space-y-2">
                 <Label htmlFor="new-stock-quantity">Quantity</Label>
@@ -152,20 +165,8 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="new-stock-box">Box / location</Label>
-                <Select value={newItemBox} onValueChange={handleBoxChange}>
-                  <SelectTrigger id="new-stock-box" className="w-full [&>span]:truncate">
-                    <SelectValue placeholder="Box / location..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60 bg-popover">
-                    {allBoxOptions.map(box => (
-                      <SelectItem key={box} value={box}>{box}</SelectItem>
-                    ))}
-                    <Separator className="my-1" />
-                    <SelectItem value="__create_new__" className="text-accent font-medium">
-                      + Create New Box
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <BoxPicker value={newItemBox} options={storeBoxes.length ? boxesInStore(storeBoxes,itemStore || 'unassigned') : allBoxOptions} onChange={setNewItemBox} />
+                <Button type="button" size="sm" variant="ghost" onClick={()=>setShowCreateBoxDialog(true)}><Plus className="h-4 w-4 mr-1" />Create box</Button>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -245,12 +246,17 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
       <BulkAddDialog
         open={showBulkDialog}
         onOpenChange={setShowBulkDialog}
+        stores={stores}
+        storeBoxes={storeBoxes}
+        selectedStore={itemStore}
+        onCreateStoreBox={onCreateStoreBox}
         existingBoxes={existingBoxes}
         customBoxes={customBoxes}
         onAddCustomBox={onAddCustomBox}
         onAddItems={onAddItems}
       />
 
+      <Dialog open={createStoreOpen} onOpenChange={setCreateStoreOpen}><DialogContent><DialogHeader><DialogTitle>Create store</DialogTitle></DialogHeader><Input aria-label="New store name" value={storeName} onChange={e=>setStoreName(e.target.value)} placeholder="Store name" /><Button disabled={!storeName.trim()} onClick={async()=>{if(await onCreateStore?.(storeName)){setStoreName('');setCreateStoreOpen(false);}}}>Add store</Button></DialogContent></Dialog>
       {/* Create New Box Dialog */}
       <Dialog open={showCreateBoxDialog} onOpenChange={setShowCreateBoxDialog}>
         <DialogContent className="sm:max-w-md">

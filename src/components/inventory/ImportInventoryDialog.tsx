@@ -58,9 +58,9 @@ export default function ImportInventoryDialog({ open, onOpenChange, onImport }: 
         {items.length > 0 && <>
           <p className="text-sm text-muted-foreground">{items.length} items · {new Set(items.map(i => i.box)).size} boxes</p>
           <div className="overflow-auto border rounded-md min-h-0">
-            <table className="w-full min-w-[640px] text-sm table-fixed">
-              <thead className="bg-muted text-muted-foreground"><tr><th className="p-2 text-left w-1/4">Product</th><th className="p-2 text-left">Brand</th><th className="p-2 text-left">Size/unit</th><th className="p-2 text-left">Box / Locker</th><th className="p-2 text-right w-20">Min stock</th><th className="p-2 text-right w-16">Qty</th></tr></thead>
-              <tbody>{items.slice(0, 50).map((item, i) => <tr key={i} className="border-t"><td className="p-2 break-words">{item.name}</td><td className="p-2 break-words">{item.brand || '—'}</td><td className="p-2 break-words">{item.size || '—'}</td><td className="p-2 break-words">{item.box}</td><td className="p-2 text-right">{item.minQuantity ?? '—'}</td><td className="p-2 text-right">{item.quantity}</td></tr>)}</tbody>
+            <table className="w-full min-w-[760px] text-sm table-fixed">
+              <thead className="bg-muted text-muted-foreground"><tr><th className="p-2 text-left w-1/4">Product</th><th className="p-2 text-left">Brand</th><th className="p-2 text-left">Size/unit</th><th className="p-2 text-left">Store / Section</th><th className="p-2 text-left">Box / Locker</th><th className="p-2 text-right w-20">Min stock</th><th className="p-2 text-right w-16">Qty</th></tr></thead>
+              <tbody>{items.slice(0, 50).map((item, i) => <tr key={i} className="border-t"><td className="p-2 break-words">{item.name}</td><td className="p-2 break-words">{item.brand || '—'}</td><td className="p-2 break-words">{item.size || '—'}</td><td className="p-2 break-words">{item.store || '—'}</td><td className="p-2 break-words">{item.box}</td><td className="p-2 text-right">{item.minQuantity ?? '—'}</td><td className="p-2 text-right">{item.quantity}</td></tr>)}</tbody>
             </table>
           </div>
         </>}

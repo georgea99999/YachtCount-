@@ -3,6 +3,11 @@ import { parseInventoryCsv } from '@/lib/inventoryImport';
 import { sortInventoryItems, sortBoxNames } from '@/lib/inventorySort';
 
 describe('inventory CSV import', () => {
+  it('preserves the store alongside the mandatory box and optional metadata', () => {
+    expect(parseInventoryCsv('Store / Section,Box / Locker,Product,Brand,Size/unit,Qty,Min stock\nBosuns Store,BS 1,Blue Tape,3M,2 Inch,6,2')).toEqual([
+      {store:'Bosuns Store',box:'BS 1',name:'Blue Tape',brand:'3M',size:'2 Inch',quantity:6,minQuantity:2},
+    ]);
+  });
   it('reads Product, Box and Quantity with quoted names and zero stock', () => {
     expect(parseInventoryCsv('\uFEFFProduct,Box,Quantity\r\n"Brush, soft",Test Locker,0\r\nLine,Foredeck,12')).toEqual([
       { name: 'Brush, soft', box: 'Test Locker', quantity: 0 },

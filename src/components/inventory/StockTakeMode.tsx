@@ -114,7 +114,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], stor
           <DialogTitle className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-primary" />{view === 'lockers' ? 'Locker status' : 'Stock Take Mode'}</DialogTitle>
         </DialogHeader>
 
-        {view === 'count' && stores.length > 0 && <Select value={countStore || 'all'} onValueChange={v=>{setCountStore(v==='all'?'':v);setBoxIndex(0);}}><SelectTrigger aria-label="Count store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All stores</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select>}
+        {view === 'count' && stores.length > 0 && <Select value={countStore} onValueChange={v=>{setCountStore(v);setBoxIndex(0);}}><SelectTrigger aria-label="Count store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
         {view === 'count' && (
           total === 0 ? <><p className="text-sm text-muted-foreground py-6 text-center">Add items before starting a stock take.</p><Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 self-start"><ListChecks className="h-4 w-4" />Locker status</Button></> : <>
             <div className="space-y-1">

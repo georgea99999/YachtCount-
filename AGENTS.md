@@ -21,3 +21,4 @@
 
 - Store hierarchy lives on vessel-scoped inventory_stores and custom_boxes.store_id; boxes retain vessel-unique names for compatible history/count references, and items inherit their store through their box. Admins own store management; legacy boxes remain unassigned until explicitly placed.
 - Page inventory reads in stable ID order and use searchable box pickers for large hierarchies so lists are not truncated at the Data API row limit.
+- Stock Take is always scoped to one real store (no All stores/Unassigned views); the last store is remembered per device, defaulting to the first store.

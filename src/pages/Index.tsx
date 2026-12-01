@@ -81,7 +81,15 @@ const Index = ({ onLogout }: IndexProps) => {
   } = useDeckOrder(crew?.vesselId);
 
   const scopedStock = itemsInStore(stockItems, hierarchy.boxes, selectedStore);
-  const changeStore = (value: string) => { setSelectedStore(value); setSelectedBox(''); };
+  const changeStore = (value: string) => { setSelectedStore(value); setSelectedBox(''); localStorage.setItem('yc_last_store', value); };
+  // Stock Take is always scoped to one real store: restore this device's last store, else the first.
+  useEffect(() => {
+    const ids = hierarchy.stores.map(s => s.id);
+    if (!ids.length || ids.includes(selectedStore)) return;
+    const saved = localStorage.getItem('yc_last_store') ?? '';
+    setSelectedStore(ids.includes(saved) ? saved : ids[0]);
+    setSelectedBox('');
+  }, [hierarchy.stores, selectedStore, setSelectedBox]);
   const importItems = async (rows: InventoryImportItem[]) => {
     const assignments = new Map<string, string>();
     for (const row of rows) {

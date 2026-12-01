@@ -268,7 +268,7 @@ const StockList = ({
       </div>
 
       {hierarchy && <div className="px-4 pt-3 flex flex-wrap items-center gap-2">
-        <div className="flex-1 min-w-[180px]"><Select value={selectedStore || 'all'} onValueChange={v => onStoreChange?.(v === 'all' ? '' : v)}><SelectTrigger aria-label="Inventory store"><SelectValue placeholder="All stores" /></SelectTrigger><SelectContent><SelectItem value="all">All stores</SelectItem>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}<SelectItem value="unassigned">Unassigned</SelectItem></SelectContent></Select></div>
+        <div className="flex-1 min-w-[180px]"><Select value={selectedStore} onValueChange={v => onStoreChange?.(v)}><SelectTrigger aria-label="Inventory store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
         {canManageStores && <Button variant="outline" size="sm" onClick={()=>setManageStoresOpen(true)}>Manage stores</Button>}
       </div>}
       {/* Stats Cards */}

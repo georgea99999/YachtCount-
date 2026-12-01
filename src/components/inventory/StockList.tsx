@@ -3,6 +3,7 @@ import BoxPicker from './BoxPicker';
 import { InventoryBox, InventoryStore } from '@/lib/inventoryStores';
 import { StockEdit, stockMatchesSearch, stockProductLabel } from '@/lib/stockProduct';
 import { isLowStock } from '@/lib/lowStock';
+import { buildInventoryReportHtml } from '@/lib/inventoryReport';
 import { useState, useMemo } from 'react';
 import { ArrowUpDown, Download, FileSpreadsheet, Package, Layers, BellRing, AlertTriangle, ClipboardCheck, Upload } from 'lucide-react';
 import StockTakeMode from './StockTakeMode';
@@ -86,95 +87,8 @@ const StockList = ({
       return;
     }
 
-    const currentDate = new Date().toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    // Group items by box for the PDF
-    const groupedForPDF = items.reduce((acc, item) => {
-      if (!acc[item.box]) {
-        acc[item.box] = [];
-      }
-      acc[item.box].push(item);
-      return acc;
-    }, {} as Record<string, StockItem[]>);
-
-    // Sort boxes alphabetically
-    const sortedBoxes = Object.keys(groupedForPDF).sort((a, b) => a.localeCompare(b));
-
-    const tableRows = sortedBoxes.map(box => 
-      sortInventoryItems(groupedForPDF[box]).map(item => 
-        '<tr><td>' + stockProductLabel(item).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c)) + '</td><td>' + (hierarchy?.stores.find(s=>s.id===hierarchy.boxes.find(b=>b.name===item.box)?.store_id)?.name ?? 'Unassigned').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c)) + '</td><td>' + item.box.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c)) + '</td><td>' + item.quantity + '</td></tr>'
-      ).join('')
-    ).join('');
-
-    const totalQty = items.reduce((sum, i) => sum + i.quantity, 0);
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Stock Take - ${currentDate}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 40px; padding-top: 70px; }
-          h1 { color: #1a365d; margin-bottom: 5px; }
-          .date { color: #666; margin-bottom: 30px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 0; }
-          th { background-color: #5f8b9a; color: white; padding: 12px 8px; text-align: left; }
-          td { padding: 10px 8px; border-bottom: 1px solid #ddd; }
-          tr:nth-child(even) { background-color: #f9f9f9; }
-          .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
-          .floating-nav {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-            background: #1a365d; color: white; padding: 12px 24px;
-            display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-          }
-          .floating-nav span { font-weight: bold; font-size: 16px; }
-          .floating-nav .btn-group { display: flex; gap: 10px; }
-          .floating-nav button {
-            padding: 8px 20px; border: none; border-radius: 6px;
-            font-size: 14px; font-weight: 600; cursor: pointer;
-          }
-          .btn-print { background: #5f8b9a; color: white; }
-          .btn-print:hover { background: #4a7585; }
-          .btn-close { background: #e2e8f0; color: #1a365d; }
-          .btn-close:hover { background: #cbd5e0; }
-          @media print { .floating-nav { display: none; } body { padding-top: 40px; } }
-        </style>
-      </head>
-      <body>
-        <div class="floating-nav">
-          <span>Stock Take - ${currentDate}</span>
-          <div class="btn-group">
-            <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
-            <button class="btn-close" onclick="window.close()">Close</button>
-          </div>
-        </div>
-        <h1>YachtCount - Stock Take</h1>
-        <p class="date">Generated: ${currentDate}</p>
-        <table>
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Store / Section</th>
-              <th>Box</th>
-              <th>Quantity</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${tableRows}
-          </tbody>
-        </table>
-        <div class="footer">
-          <p>Total Items: ${items.length} | Total Quantity: ${totalQty}</p>
-          <p>Professional Inventory Systems for Maritime Excellence.</p>
-        </div>
-      </body>
-      </html>
-    `;
+    const storeName = hierarchy?.stores.find(s => s.id === selectedStore)?.name ?? '';
+    const htmlContent = buildInventoryReportHtml(items, storeName);
 
     const printWindow = window.open('', '_blank');
     if (printWindow) {

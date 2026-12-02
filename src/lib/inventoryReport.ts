@@ -16,7 +16,7 @@ export function buildInventoryReportHtml(items: StockItem[], storeName = '', ves
     const rows = list.map(i => {
       const cls = i.quantity === 0 ? 'out' : isLowStock(i) ? 'low' : '';
       const meta = [i.brand, i.size].filter(Boolean).map(v => esc(v!)).join(' · ');
-      return `<tr class="${cls}"><td class="p"><b>${esc(i.name)}</b>${meta ? ` <span class="m">${meta}</span>` : ''}${i.quantity === 0 ? ' <span class="tag">OUT</span>' : ''}</td><td class="n">${i.minQuantity ?? '–'}</td><td class="n q">${i.quantity}</td><td class="c"></td></tr>`;
+      return `<tr class="${cls}"><td class="p"><b>${esc(i.name)}</b>${meta ? ` <span class="m">${meta}</span>` : ''}${i.quantity === 0 ? ' <span class="tag">OUT</span>' : ''}</td><td class="n mn">${i.minQuantity ?? '–'}</td><td class="n q">${i.quantity}</td><td class="c"><span></span></td></tr>`;
     }).join('');
     return `<tbody class="grp"><tr class="box"><td colspan="4">${esc(box)}<span>${list.length} item${list.length === 1 ? '' : 's'}</span></td></tr>${rows}</tbody>`;
   }).join('');
@@ -31,13 +31,13 @@ body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;color:#152238;margin:
 h1{margin:2px 0 0;font-size:18px}.sub{color:#5b6b7f;font-size:11px;margin-top:2px}.rt{text-align:right;color:#5b6b7f;font-size:10px}
 .stats{display:flex;gap:6px;margin:8px 0 10px}.st{flex:1;border:1px solid #dbe3ea;border-radius:4px;padding:5px 8px}
 .st b{display:block;font-size:14px}.st span{font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;color:#5b6b7f}.st.w b{color:#c77a12}.st.r b{color:#c0392b}
-table{width:100%;border-collapse:collapse}thead{display:table-header-group}
-th{background:#152238;color:#fff;font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;padding:5px 6px;text-align:left}
-th.n,td.n{text-align:right;width:52px;font-variant-numeric:tabular-nums}th.c,td.c{width:70px}
-td{padding:3.5px 6px;border-bottom:1px solid #edf1f4;vertical-align:top}tr{page-break-inside:avoid}
-td.c{border-bottom:1px solid #b9c5cf;border-left:1px solid #edf1f4}.q{font-weight:700}.m{color:#6b7a8c}
+table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}
+th{background:#152238;color:#fff;font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;padding:6px 8px;text-align:left}
+th.n,td.n{text-align:center;width:78px;font-variant-numeric:tabular-nums}th.c,td.c{width:96px;text-align:center}
+td{padding:4px 8px;border-bottom:1px solid #edf1f4;vertical-align:top}tr{page-break-inside:avoid}
+td.c span{display:inline-block;width:60px;border-bottom:1px solid #9aa8b5;height:11px}td.n.mn{color:#6b7a8c}.q{font-weight:700}.m{color:#6b7a8c}
 tr.box td{background:#e8f0f3;color:#152238;font-weight:700;font-size:10px;padding:4px 6px;border-bottom:1px solid #5f8b9a;border-left:3px solid #5f8b9a;text-transform:uppercase;letter-spacing:.04em}
-tr.box span{float:right;font-weight:500;text-transform:none;color:#5b6b7f;letter-spacing:0}
+tr.box td span{float:right;font-weight:500;text-transform:none;color:#5b6b7f;letter-spacing:0}
 tr.low td.p{box-shadow:inset 3px 0 #e8962e}tr.out td.p{box-shadow:inset 3px 0 #c0392b}tr.out td{color:#8a96a3}
 .tag{background:#c0392b;color:#fff;border-radius:8px;padding:0 4px;font-size:7.5px;font-weight:700}
 .ft{margin-top:10px;display:flex;justify-content:space-between;color:#8a96a3;font-size:8.5px;border-top:1px solid #dbe3ea;padding-top:5px}
@@ -47,7 +47,7 @@ tr.low td.p{box-shadow:inset 3px 0 #e8962e}tr.out td.p{box-shadow:inset 3px 0 #c
 <div class="hd"><div><div class="brand">YachtCount · Inventory</div><h1>${storeName ? esc(storeName) : 'Stock Take'}</h1></div>
 <div class="sub" style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(vesselName)}</span><span>${date}</span></div></div>
 <div class="stats"><div class="st"><b>${items.length}</b><span>Line items</span></div><div class="st"><b>${units}</b><span>Total units</span></div><div class="st"><b>${Object.keys(groups).length}</b><span>Boxes</span></div><div class="st w"><b>${low}</b><span>Low stock</span></div><div class="st r"><b>${out}</b><span>Out of stock</span></div></div>
-<table><thead><tr><th>Product</th><th class="n">Min</th><th class="n">In stock</th><th class="c">Count</th></tr></thead>${body}</table>
+<table><thead><tr><th>Product</th><th class="n">Min stock</th><th class="n">In stock</th><th class="c">Counted</th></tr></thead>${body}</table>
 <div class="ft"><span>YachtCount</span><span>Checked by: ____________________</span></div>
 </body></html>`;
 }

@@ -16,9 +16,9 @@ export function buildInventoryReportHtml(items: StockItem[], storeName = '', ves
     const rows = list.map(i => {
       const cls = i.quantity === 0 ? 'out' : isLowStock(i) ? 'low' : '';
       const meta = [i.brand, i.size].filter(Boolean).map(v => esc(v!)).join(' · ');
-      return `<tr class="${cls}"><td class="p"><b>${esc(i.name)}</b>${meta ? ` <span class="m">${meta}</span>` : ''}${i.quantity === 0 ? ' <span class="tag">OUT</span>' : ''}</td><td class="n mn">${i.minQuantity ?? '–'}</td><td class="n q">${i.quantity}</td><td class="c"><span></span></td></tr>`;
+      return `<tr class="${cls}"><td class="p"><b>${esc(i.name)}</b>${meta ? ` <span class="m">${meta}</span>` : ''}${i.quantity === 0 ? ' <span class="tag">OUT</span>' : ''}</td><td class="n mn">${i.minQuantity ?? '–'}</td><td class="n q">${i.quantity}</td></tr>`;
     }).join('');
-    return `<tbody class="grp"><tr class="box"><td colspan="4">${esc(box)}<span>${list.length} item${list.length === 1 ? '' : 's'}</span></td></tr>${rows}</tbody>`;
+    return `<tbody class="grp"><tr class="box"><td colspan="3">${esc(box)}<span>${list.length} item${list.length === 1 ? '' : 's'}</span></td></tr>${rows}</tbody>`;
   }).join('');
   const title = `Stock Take${storeName ? ' – ' + esc(storeName) : ''}`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>
@@ -47,7 +47,7 @@ tr.low td.p{box-shadow:inset 3px 0 #e8962e}tr.out td.p{box-shadow:inset 3px 0 #c
 <div class="hd"><div><div class="brand">YachtCount · Inventory</div><h1>${storeName ? esc(storeName) : 'Stock Take'}</h1></div>
 <div class="sub" style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(vesselName)}</span><span>${date}</span></div></div>
 <div class="stats"><div class="st"><b>${items.length}</b><span>Line items</span></div><div class="st"><b>${units}</b><span>Total units</span></div><div class="st"><b>${Object.keys(groups).length}</b><span>Boxes</span></div><div class="st w"><b>${low}</b><span>Low stock</span></div><div class="st r"><b>${out}</b><span>Out of stock</span></div></div>
-<table><thead><tr><th>Product</th><th class="n">Min stock</th><th class="n">In stock</th><th class="c">Counted</th></tr></thead>${body}</table>
+<table><thead><tr><th>Product</th><th class="n">Min stock</th><th class="n">Quantity</th></tr></thead>${body}</table>
 <div class="ft"><span>YachtCount</span><span>Checked by: ____________________</span></div>
 </body></html>`;
 }

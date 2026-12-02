@@ -30,9 +30,10 @@ export function useInventoryStores(vesselId?: string) {
   const saveStore = async (name: string, id?: string, sortOrder?: number) => {
     const value = name.trim();
     if (!value) return false;
-    const result = id ? await supabase.from('inventory_stores').update({ name:value, ...(sortOrder !== undefined ? {sort_order:sortOrder}: {}) }).eq('id',id)
+    const result = id ? await supabase.from('inventory_stores').update({ name:value, ...(sortOrder !== undefined ? {sort_order:sortOrder}: {}) }).eq('id',id).select('id')
       : await supabase.from('inventory_stores').insert({ name:value,sort_order:stores.length });
     if (result.error) { toast.error(result.error.message); return false; }
+    if (id && !result.data?.length) { toast.error('Only vessel Admins can edit stores'); return false; }
     await refresh(); return true;
   };
   const assignBox = async (name:string, storeId:string) => {

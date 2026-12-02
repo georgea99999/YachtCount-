@@ -161,7 +161,7 @@ const Index = ({ onLogout }: IndexProps) => {
           {/* Tab Content */}
           <div className="flex-1 overflow-hidden">
             {activeTab === 'stock' && (
-              <StockList
+              <StockList vesselName={crew.vesselName}
                 items={itemsInStore(filteredItems, hierarchy.boxes, selectedStore)}
                 allItems={scopedStock}
                 allVesselItems={stockItems}

@@ -50,6 +50,7 @@ interface StockListProps {
   onSendToDeckOrder?: (item: Omit<DeckOrderItem, 'id'>) => void;
   usageHistory?: UsageEntry[];
   onImportItems: (items: InventoryImportItem[]) => Promise<boolean>;
+  vesselName?: string;
 }
 
 type SortOption = InventorySort;
@@ -70,7 +71,7 @@ const StockList = ({
   totalQuantity,
   onSendToDeckOrder,
   usageHistory = [],
-  onImportItems,
+  onImportItems, vesselName = "",
 }: StockListProps) => {
   const [manageStoresOpen,setManageStoresOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -88,7 +89,7 @@ const StockList = ({
     }
 
     const storeName = hierarchy?.stores.find(s => s.id === selectedStore)?.name ?? '';
-    const htmlContent = buildInventoryReportHtml(items, storeName);
+    const htmlContent = buildInventoryReportHtml(items, storeName, vesselName);
 
     const printWindow = window.open('', '_blank');
     if (printWindow) {

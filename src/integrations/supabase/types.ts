@@ -27,6 +27,7 @@ export type Database = {
           uploaded_by_username: string | null
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_name: string
@@ -70,6 +71,7 @@ export type Database = {
           user_id: string | null
           vessel_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -118,6 +120,7 @@ export type Database = {
           urgency: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -169,6 +172,7 @@ export type Database = {
           size: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           added_by?: string | null
@@ -210,6 +214,7 @@ export type Database = {
           sort_order: number
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -237,6 +242,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           user_id: string
@@ -252,6 +258,7 @@ export type Database = {
           id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           username: string
@@ -277,6 +284,7 @@ export type Database = {
           user_id: string | null
           vessel_id: string | null
         }
+        ComputedFields: never
         Insert: {
           box: string
           brand?: string | null
@@ -322,17 +330,18 @@ export type Database = {
           counted_by_username: string | null
           finished_at: string
           id: string
-          lines: Json
+          lines: NonNullable<Json>
           started_at: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_boxes?: string[]
           counted_by?: string | null
           counted_by_username?: string | null
           finished_at?: string
           id?: string
-          lines?: Json
+          lines?: NonNullable<Json>
           started_at?: string
           vessel_id?: string
         }
@@ -342,7 +351,7 @@ export type Database = {
           counted_by_username?: string | null
           finished_at?: string
           id?: string
-          lines?: Json
+          lines?: NonNullable<Json>
           started_at?: string
           vessel_id?: string
         }
@@ -359,7 +368,7 @@ export type Database = {
       tasks: {
         Row: {
           assignees: string[]
-          checklist: Json
+          checklist: NonNullable<Json>
           completed: boolean
           completed_at: string | null
           completed_by: string | null
@@ -376,9 +385,10 @@ export type Database = {
           text: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           assignees?: string[]
-          checklist?: Json
+          checklist?: NonNullable<Json>
           completed?: boolean
           completed_at?: string | null
           completed_by?: string | null
@@ -397,7 +407,7 @@ export type Database = {
         }
         Update: {
           assignees?: string[]
-          checklist?: Json
+          checklist?: NonNullable<Json>
           completed?: boolean
           completed_at?: string | null
           completed_by?: string | null
@@ -435,6 +445,7 @@ export type Database = {
           user_id: string | null
           vessel_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_username?: string | null
           box: string
@@ -471,6 +482,7 @@ export type Database = {
           user_id: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           role?: string
           user_id: string
@@ -496,6 +508,7 @@ export type Database = {
           password_hash: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           password_hash: string
           vessel_id: string
@@ -521,6 +534,7 @@ export type Database = {
           user_id: string
           vessel_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -551,6 +565,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -576,11 +591,14 @@ export type Database = {
         Args: { absolute_quantity?: number; delta?: number; item_id: string }
         Returns: number
       }
-      crew_access_enabled: { Args: never; Returns: boolean }
-      current_vessel: { Args: never; Returns: string }
+      crew_access_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      current_vessel: { Args: Record<PropertyKey, never>; Returns: string }
       delete_empty_box: { Args: { box_name: string }; Returns: boolean }
       locker_count_status: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           box: string
           counted_by_username: string

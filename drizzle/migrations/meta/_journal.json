@@ -162,6 +162,13 @@
       "when": 1795953949719,
       "tag": "0022_inventory_stores",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796364512393,
+      "tag": "0023_inventory_lockers",
+      "breakpoints": true
     }
   ]
 }

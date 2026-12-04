@@ -1,5 +1,5 @@
 import BoxPicker from '@/components/inventory/BoxPicker';
-import { boxesInStore, InventoryBox, InventoryStore } from '@/lib/inventoryStores';
+import { boxesInLocker, InventoryBox, InventoryStore, InventoryLocker } from '@/lib/inventoryStores';
 import { useEffect } from 'react';
 import { StockDetails } from '@/lib/stockProduct';
 import { useState } from 'react';
@@ -29,10 +29,13 @@ interface FloatingAddButtonProps {
   onAddItem: (name: string, quantity: number, box: string, details?: StockDetails) => void;
   onAddItems: (items: ({ name: string; quantity: number; box: string } & StockDetails)[]) => void;
   stores?: InventoryStore[];
+  lockers?: InventoryLocker[];
+  selectedLocker?: string;
+  onCreateLocker?: (name:string,store:string)=>Promise<boolean>;
   storeBoxes?: InventoryBox[];
   selectedStore?: string;
   onCreateStore?: (name:string)=>Promise<boolean>;
-  onCreateStoreBox?: (name:string,store:string)=>Promise<boolean>;
+  onCreateStoreBox?: (name:string,store:string,locker?:string)=>Promise<boolean>;
   customBoxes: string[];
   existingBoxes: string[];
   onAddCustomBox: (boxName: string) => void;
@@ -41,9 +44,12 @@ interface FloatingAddButtonProps {
   onRenameBox?: (oldName: string, newName: string) => void;
 }
 
-const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, onAddCustomBox, canDeleteBoxes, onDeleteBox, onRenameBox, stores = [], storeBoxes = [], selectedStore = '', onCreateStore, onCreateStoreBox }: FloatingAddButtonProps) => {
+const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, onAddCustomBox, canDeleteBoxes, onDeleteBox, onRenameBox, stores = [], lockers = [], selectedLocker = '', onCreateLocker, storeBoxes = [], selectedStore = '', onCreateStore, onCreateStoreBox }: FloatingAddButtonProps) => {
+  const [itemLocker,setItemLocker]=useState(selectedLocker);
+  const [createLockerOpen,setCreateLockerOpen]=useState(false);
+  const [lockerName,setLockerName]=useState('');
   const [itemStore,setItemStore]=useState(selectedStore === 'unassigned' ? '' : selectedStore);
-  useEffect(()=>{setItemStore(selectedStore === 'unassigned' ? '' : selectedStore);setNewItemBox('');},[selectedStore]);
+  useEffect(()=>{setItemStore(selectedStore);setItemLocker(selectedLocker);setNewItemBox('');},[selectedStore,selectedLocker]);
   const [createStoreOpen,setCreateStoreOpen]=useState(false);
   const [storeName,setStoreName]=useState('');
   const [showForm, setShowForm] = useState(false);
@@ -91,7 +97,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
   };
 
   const handleAddItem = () => {
-    if (newItemName.trim() && newItemBox) {
+    if (newItemName.trim() && newItemBox && itemLocker) {
       onAddItem(newItemName, newItemQty, newItemBox, { brand: brand.trim(), size: size.trim() });
       setBrand(''); setSize('');
       setNewItemName('');
@@ -102,7 +108,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
 
   const handleCreateBox = async () => {
     if (newBoxName.trim()) {
-      if (onCreateStoreBox) { if (!await onCreateStoreBox(newBoxName.trim(),itemStore)) return; } else onAddCustomBox(newBoxName.trim());
+      if (onCreateStoreBox) { if (!await onCreateStoreBox(newBoxName.trim(),itemStore,itemLocker)) return; } else onAddCustomBox(newBoxName.trim());
       setNewItemBox(newBoxName.trim());
       setNewBoxName('');
       setShowCreateBoxDialog(false);
@@ -151,7 +157,8 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               <div className="space-y-2"><Label htmlFor="new-stock-brand">Brand</Label><Input id="new-stock-brand" placeholder="Optional" value={brand} onChange={e => setBrand(e.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="new-stock-size">Size / Unit</Label><Input id="new-stock-size" placeholder="e.g. 500ml" value={size} onChange={e => setSize(e.target.value)} /></div>
             </div>
-            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Store / Section</Label><Select value={itemStore} onValueChange={v=>{setItemStore(v);setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>{onCreateStore && <Button type="button" variant="outline" size="icon" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
+            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Store / Section</Label><Select value={itemStore} onValueChange={v=>{setItemStore(v);setItemLocker('');setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>{onCreateStore && <Button type="button" variant="outline" size="icon" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
+            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Locker</Label><Select value={itemLocker} onValueChange={v=>{setItemLocker(v);setNewItemBox('');}}><SelectTrigger aria-label="New item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===itemStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>{onCreateLocker&&<Button type="button" variant="outline" size="icon" disabled={!itemStore} title="Create locker" aria-label="Create locker" onClick={()=>setCreateLockerOpen(true)}><Plus className="h-4 w-4"/></Button>}</div>
             <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
               <div className="space-y-2">
                 <Label htmlFor="new-stock-quantity">Quantity</Label>
@@ -165,8 +172,8 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="new-stock-box">Box / location</Label>
-                <BoxPicker value={newItemBox} options={storeBoxes.length ? boxesInStore(storeBoxes,itemStore || 'unassigned') : allBoxOptions} onChange={setNewItemBox} />
-                <Button type="button" size="sm" variant="ghost" onClick={()=>setShowCreateBoxDialog(true)}><Plus className="h-4 w-4 mr-1" />Create box</Button>
+                <BoxPicker value={newItemBox} options={boxesInLocker(storeBoxes,itemStore,itemLocker)} onChange={setNewItemBox} />
+                <Button type="button" size="sm" variant="ghost" disabled={!itemLocker} onClick={()=>setShowCreateBoxDialog(true)}><Plus className="h-4 w-4 mr-1" />Create box</Button>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -188,7 +195,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button type="submit" disabled={!newItemName.trim() || !newItemBox}>Add Item</Button>
+              <Button type="submit" disabled={!newItemName.trim() || !newItemBox || !itemLocker}>Add Item</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -247,6 +254,8 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
         open={showBulkDialog}
         onOpenChange={setShowBulkDialog}
         stores={stores}
+        lockers={lockers}
+        selectedLocker={itemLocker}
         storeBoxes={storeBoxes}
         selectedStore={itemStore}
         onCreateStoreBox={onCreateStoreBox}
@@ -257,6 +266,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
       />
 
       <Dialog open={createStoreOpen} onOpenChange={setCreateStoreOpen}><DialogContent><DialogHeader><DialogTitle>Create store</DialogTitle></DialogHeader><Input aria-label="New store name" value={storeName} onChange={e=>setStoreName(e.target.value)} placeholder="Store name" /><Button disabled={!storeName.trim()} onClick={async()=>{if(await onCreateStore?.(storeName)){setStoreName('');setCreateStoreOpen(false);}}}>Add store</Button></DialogContent></Dialog>
+      <Dialog open={createLockerOpen} onOpenChange={setCreateLockerOpen}><DialogContent><DialogHeader><DialogTitle>Create locker</DialogTitle></DialogHeader><Input aria-label="New locker name" value={lockerName} onChange={e=>setLockerName(e.target.value)} placeholder="Locker name"/><Button disabled={!itemStore||!lockerName.trim()} onClick={async()=>{if(await onCreateLocker?.(lockerName,itemStore)){setLockerName('');setCreateLockerOpen(false);}}}>Add locker</Button></DialogContent></Dialog>
       {/* Create New Box Dialog */}
       <Dialog open={showCreateBoxDialog} onOpenChange={setShowCreateBoxDialog}>
         <DialogContent className="sm:max-w-md">
@@ -277,7 +287,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
             <Button variant="outline" onClick={() => setShowCreateBoxDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateBox} disabled={!newBoxName.trim()}>
+            <Button onClick={handleCreateBox} disabled={!newBoxName.trim() || !itemLocker}>
               Create Box
             </Button>
           </DialogFooter>

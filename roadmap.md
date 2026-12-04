@@ -1,4 +1,5 @@
-- [ ] Add vessel stores above boxes, searchable store/box filters, store counting/audits, management and CSV support; verify persistence and permissions.
+- [ ] Add mandatory user-named lockers between stores and boxes, full Admin location management and safe deletion, locker-scoped entry/import/count/export; verify persistence and permissions.
+- [ ] Clear only M/Y Yacht Count test inventory and locations; preserve crew, To Do, Deck Order and other vessels.
 - [x] Show the header search only on Stock Take and clear any typed query on tab change; verified signed in on desktop and phone.
 - [x] Automatically save existing Stock Take, Deck Order and To Do edits; preserve explicit creation, blank-title recovery and failed-save drafts; 92 tests pass, signed-in reload persistence and failed-save retry verified, isolated test data removed.
 - [x] Add Locker status next to Past, with fully verified box timestamps, crew names and targeted counting; signed-in partial/full count persistence and desktop/phone layouts verified, temporary data removed.

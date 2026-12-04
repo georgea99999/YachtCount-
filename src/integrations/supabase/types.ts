@@ -66,6 +66,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          locker_id: string | null
           name: string
           store_id: string | null
           user_id: string | null
@@ -75,6 +76,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          locker_id?: string | null
           name: string
           store_id?: string | null
           user_id?: string | null
@@ -83,12 +85,20 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          locker_id?: string | null
           name?: string
           store_id?: string | null
           user_id?: string | null
           vessel_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "custom_boxes_locker_id_fkey"
+            columns: ["locker_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_lockers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "custom_boxes_store_id_fkey"
             columns: ["store_id"]
@@ -200,6 +210,46 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "deck_orders_vessel_id_fkey"
+            columns: ["vessel_id"]
+            isOneToOne: false
+            referencedRelation: "vessels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_lockers: {
+        Row: {
+          id: string
+          name: string
+          sort_order: number
+          store_id: string
+          vessel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          sort_order?: number
+          store_id: string
+          vessel_id?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          sort_order?: number
+          store_id?: string
+          vessel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_lockers_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_lockers_vessel_id_fkey"
             columns: ["vessel_id"]
             isOneToOne: false
             referencedRelation: "vessels"
@@ -597,6 +647,10 @@ export type Database = {
       }
       current_vessel: { Args: Record<PropertyKey, never>; Returns: string }
       delete_empty_box: { Args: { box_name: string }; Returns: boolean }
+      delete_inventory_location: {
+        Args: { location_id: string; location_type: string }
+        Returns: boolean
+      }
       locker_count_status: {
         Args: Record<PropertyKey, never>
         Returns: {

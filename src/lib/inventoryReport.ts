@@ -1,24 +1,27 @@
 import { StockItem } from '@/types/inventory';
 import { sortInventoryItems, sortBoxNames } from '@/lib/inventorySort';
 import { isLowStock } from '@/lib/lowStock';
+import { InventoryLocker, InventoryBox } from '@/lib/inventoryStores';
 
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 
-export function buildInventoryReportHtml(items: StockItem[], storeName = '', vesselName = '', now = new Date()) {
+export function buildInventoryReportHtml(items: StockItem[], storeName = '', vesselName = '', now = new Date(), lockers:InventoryLocker[]=[], boxes:InventoryBox[]=[]) {
   const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
   const groups: Record<string, StockItem[]> = {};
   items.forEach(i => { (groups[i.box] ||= []).push(i); });
   const units = items.reduce((s, i) => s + i.quantity, 0);
   const low = items.filter(i => i.quantity > 0 && isLowStock(i)).length;
   const out = items.filter(i => i.quantity === 0).length;
-  const body = sortBoxNames(Object.keys(groups)).map(box => {
+  const lockerName=(box:string)=>lockers.find(l=>l.id===boxes.find(b=>b.name===box)?.locker_id)?.name??'';
+  const ordered=sortBoxNames(Object.keys(groups)).sort((a,b)=>lockerName(a).localeCompare(lockerName(b),'en',{numeric:true})||a.localeCompare(b,'en',{numeric:true}));
+  const body = ordered.map((box,index) => {
     const list = sortInventoryItems(groups[box]);
     const rows = list.map(i => {
       const cls = i.quantity === 0 ? 'out' : isLowStock(i) ? 'low' : '';
-      const meta = [i.brand, i.size].filter(Boolean).map(v => esc(v!)).join(' · ');
+      const meta = [i.brand, i.size].filter(Boolean).map(v => esc(v ?? '')).join(' · ');
       return `<tr class="${cls}"><td class="p"><b>${esc(i.name)}</b>${meta ? ` <span class="m">${meta}</span>` : ''}${i.quantity === 0 ? ' <span class="tag">OUT</span>' : ''}</td><td class="n mn">${i.minQuantity ?? '–'}</td><td class="n q">${i.quantity}</td></tr>`;
     }).join('');
-    return `<tbody class="grp"><tr class="box"><td colspan="3">${esc(box)}<span>${list.length} item${list.length === 1 ? '' : 's'}</span></td></tr>${rows}</tbody>`;
+    return `<tbody class="grp">${lockerName(box)&&(index===0||lockerName(ordered[index-1])!==lockerName(box))?`<tr class="box"><td colspan="3">${esc(lockerName(box))}</td></tr>`:''}<tr class="box"><td colspan="3">${esc(box)}<span>${list.length} item${list.length === 1 ? '' : 's'}</span></td></tr>${rows}</tbody>`;
   }).join('');
   const title = `Stock Take${storeName ? ' – ' + esc(storeName) : ''}`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>

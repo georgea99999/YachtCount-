@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 export interface InventoryImportItem {
   name: string;
   store?: string;
+  locker?: string;
   brand?: string;
   size?: string;
   box: string;
@@ -17,7 +18,8 @@ export function parseInventoryCsv(csv: string): InventoryImportItem[] {
   if (!headers) throw new Error('The CSV is empty.');
   const normalized = headers.map(h => h.trim().toLowerCase());
   const nameIndex = normalized.findIndex(h => ['product', 'name', 'item', 'product name', 'item name'].includes(h));
-  const boxIndex = normalized.findIndex(h => ['box', 'locker', 'box / locker', 'box/locker', 'location', 'storage location'].includes(h));
+  const boxIndex = normalized.findIndex(h => ['box', 'box / locker', 'box/locker', 'location', 'storage location'].includes(h));
+  const lockerIndex = normalized.findIndex(h => ['locker', 'locker / area', 'locker/area'].includes(h));
   const storeIndex = normalized.findIndex(h => ['store', 'section', 'store / section', 'store/section'].includes(h));
   const brandIndex = normalized.indexOf('brand');
   const sizeIndex = normalized.findIndex(h => ['size', 'size/unit', 'size / unit', 'unit'].includes(h));
@@ -40,6 +42,7 @@ export function parseInventoryCsv(csv: string): InventoryImportItem[] {
     if (minQuantity !== undefined && (!Number.isFinite(minQuantity) || minQuantity < 0)) {
       throw new Error(`Row ${index + 2}: enter a valid minimum stock of zero or more, or leave it blank.`);
     }
-    return { name, box, quantity, ...(storeIndex >= 0 ? { store: row[storeIndex]?.trim() || undefined } : {}), ...(brandIndex >= 0 ? { brand: row[brandIndex]?.trim() ?? '' } : {}), ...(sizeIndex >= 0 ? { size: row[sizeIndex]?.trim() ?? '' } : {}), ...(minQuantity !== undefined ? { minQuantity } : {}) };
+    if (lockerIndex >= 0 && !row[lockerIndex]?.trim()) throw new Error(`Row ${index + 2}: enter a locker name.`);
+    return { name, box, quantity, ...(lockerIndex >= 0 ? { locker: row[lockerIndex]?.trim() } : {}), ...(storeIndex >= 0 ? { store: row[storeIndex]?.trim() || undefined } : {}), ...(brandIndex >= 0 ? { brand: row[brandIndex]?.trim() ?? '' } : {}), ...(sizeIndex >= 0 ? { size: row[sizeIndex]?.trim() ?? '' } : {}), ...(minQuantity !== undefined ? { minQuantity } : {}) };
   });
 }

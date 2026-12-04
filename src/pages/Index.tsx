@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useInventoryStores } from '@/hooks/useInventoryStores';
 import { itemsInStore } from '@/lib/inventoryStores';
+import { resolveImportLocations } from '@/lib/inventoryLocationImport';
 import { InventoryImportItem } from '@/lib/inventoryImport';
 import { TabType } from '@/types/inventory';
 import { useInventory } from '@/hooks/useInventory';
@@ -26,6 +27,7 @@ const Index = ({ onLogout }: IndexProps) => {
   const {crew,loading:crewLoading,refresh:refreshCrew}=useCrew();
   const hierarchy = useInventoryStores(crew?.vesselId);
   const [selectedStore, setSelectedStore] = useState('');
+  const [selectedLocker,setSelectedLocker]=useState('');
   const [activeTab, setActiveTab] = useState<TabType>('stock');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -81,29 +83,22 @@ const Index = ({ onLogout }: IndexProps) => {
   } = useDeckOrder(crew?.vesselId);
 
   const scopedStock = itemsInStore(stockItems, hierarchy.boxes, selectedStore);
-  const changeStore = (value: string) => { setSelectedStore(value); setSelectedBox(''); localStorage.setItem('yc_last_store', value); };
+  const changeStore = (value: string) => { setSelectedStore(value); setSelectedLocker(''); setSelectedBox(''); localStorage.setItem('yc_last_store', value); };
   // Stock Take is always scoped to one real store: restore this device's last store, else the first.
   useEffect(() => {
     const ids = hierarchy.stores.map(s => s.id);
-    if (!ids.length || ids.includes(selectedStore)) return;
+    if (!ids.length) { setSelectedStore(''); setSelectedLocker(''); setSelectedBox(''); return; }
+    if (ids.includes(selectedStore)) return;
     const saved = localStorage.getItem('yc_last_store') ?? '';
     setSelectedStore(ids.includes(saved) ? saved : ids[0]);
     setSelectedBox('');
   }, [hierarchy.stores, selectedStore, setSelectedBox]);
   const importItems = async (rows: InventoryImportItem[]) => {
-    const assignments = new Map<string, string>();
-    for (const row of rows) {
-      const store = row.store ? hierarchy.stores.find(s => s.name.toLowerCase() === row.store?.toLowerCase()) : undefined;
-      if (row.store && !store) { toast.error(`Create store “${row.store}” before importing.`); return false; }
-      const target = store?.id ?? (selectedStore === 'unassigned' ? '' : selectedStore);
-      const box = hierarchy.boxes.find(b => b.name === row.box);
-      if ((assignments.has(row.box) && assignments.get(row.box) !== target) || (box && (box.store_id ?? '') !== target && (row.store || selectedStore))) {
-        toast.error(`Box “${row.box}” belongs to another store. Move it in Manage stores first.`); return false;
-      }
-      assignments.set(row.box, box?.store_id ?? target);
-    }
-    for (const [name, store] of assignments) {
-      if (!hierarchy.boxes.some(b => b.name === name) && !await hierarchy.createBox(name, store)) return false;
+    let assignments;
+    try { assignments=resolveImportLocations(rows,hierarchy.stores,hierarchy.lockers,hierarchy.boxes,selectedStore); }
+    catch(error) { toast.error(error instanceof Error?error.message:'Invalid locations'); return false; }
+    for (const [name,location] of assignments) {
+      if (!hierarchy.boxes.some(b => b.name === name) && !await hierarchy.createBox(name,location.store,location.locker)) return false;
     }
     const result = await addStockItems(rows); await hierarchy.refresh(); return result;
   };
@@ -167,6 +162,8 @@ const Index = ({ onLogout }: IndexProps) => {
                 allVesselItems={stockItems}
                 hierarchy={hierarchy}
                 selectedStore={selectedStore}
+                selectedLocker={selectedLocker}
+                onLockerChange={v=>{setSelectedLocker(v);setSelectedBox('');}}
                 onStoreChange={changeStore}
                 canManageStores={crew.owner}
                 searchTerm={searchTerm}
@@ -216,8 +213,11 @@ const Index = ({ onLogout }: IndexProps) => {
           onAddItems={addStockItems}
           customBoxes={customBoxes}
           existingBoxes={Array.from(new Set(stockItems.map(i => i.box)))}
-          onAddCustomBox={async name => { await hierarchy.createBox(name, selectedStore === 'unassigned' ? '' : selectedStore); }}
+          onAddCustomBox={async name => { await hierarchy.createBox(name, selectedStore,selectedLocker); }}
           stores={hierarchy.stores}
+          lockers={hierarchy.lockers}
+          selectedLocker={selectedLocker}
+          onCreateLocker={crew.owner ? hierarchy.saveLocker : undefined}
           storeBoxes={hierarchy.boxes}
           selectedStore={selectedStore}
           onCreateStore={crew.owner ? hierarchy.saveStore : undefined}

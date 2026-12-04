@@ -1,5 +1,5 @@
 import BoxPicker from './BoxPicker';
-import { InventoryBox, InventoryStore, boxesInStore } from '@/lib/inventoryStores';
+import { InventoryBox, InventoryStore, InventoryLocker, boxesInLocker } from '@/lib/inventoryStores';
 import { StockDetails } from '@/lib/stockProduct';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -30,15 +30,18 @@ interface BulkRow {
   quantity: number;
   box: string;
   store: string;
+  locker: string;
 }
 
 interface BulkAddDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stores?: InventoryStore[];
+  lockers?: InventoryLocker[];
+  selectedLocker?: string;
   storeBoxes?: InventoryBox[];
   selectedStore?: string;
-  onCreateStoreBox?: (name:string,store:string)=>Promise<boolean>;
+  onCreateStoreBox?: (name:string,store:string,locker?:string)=>Promise<boolean>;
   existingBoxes: string[];
   customBoxes: string[];
   onAddCustomBox: (boxName: string) => void;
@@ -46,12 +49,12 @@ interface BulkAddDialogProps {
 }
 
 let nextRowId = 1;
-const emptyRow = (): BulkRow => ({ id: nextRowId++, name: '', brand: '', size: '', quantity: 1, box: '', store: '' });
+const emptyRow = (): BulkRow => ({ id: nextRowId++, name: '', brand: '', size: '', quantity: 1, box: '', store: '', locker: '' });
 
 const BulkAddDialog = ({
   open,
   onOpenChange,
-  stores=[], storeBoxes=[], selectedStore='', onCreateStoreBox,
+  stores=[], lockers=[], selectedLocker='', storeBoxes=[], selectedStore='', onCreateStoreBox,
   existingBoxes,
   customBoxes,
   onAddCustomBox,
@@ -84,14 +87,14 @@ const BulkAddDialog = ({
   const handleCreateBox = async () => {
     const name = newBoxName.trim();
     if (!name) return;
-    if(onCreateStoreBox){ if(!await onCreateStoreBox(name, rows.find(r=>r.id===pendingRowId)?.store || selectedStore))return; } else onAddCustomBox(name);
+    if(onCreateStoreBox){ if(!await onCreateStoreBox(name, rows.find(r=>r.id===pendingRowId)?.store || selectedStore,rows.find(r=>r.id===pendingRowId)?.locker || selectedLocker))return; } else onAddCustomBox(name);
     if (pendingRowId !== null) updateRow(pendingRowId, { box: name });
     setNewBoxName('');
     setPendingRowId(null);
     setShowCreateBox(false);
   };
 
-  const validRows = rows.filter(r => r.name.trim() && r.box);
+  const validRows = rows.filter(r => r.name.trim() && r.box && (r.locker||selectedLocker));
 
   const handleAddAll = () => {
     if (validRows.length === 0) return;
@@ -129,8 +132,9 @@ const BulkAddDialog = ({
                   min={1}
                   className="w-16 shrink-0"
                 />
-                <div className="w-40 min-w-0"><Select value={row.store || selectedStore || 'unassigned'} onValueChange={v=>updateRow(row.id,{store:v==='unassigned'?'':v,box:''})}><SelectTrigger aria-label={`Store row ${idx+1}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
-                <div className="w-40 min-w-0"><BoxPicker value={row.box} options={storeBoxes.length ? boxesInStore(storeBoxes,row.store || selectedStore || 'unassigned') : allBoxOptions} onChange={v=>updateRow(row.id,{box:v})} label={`Box row ${idx+1}`} /></div><Button variant="ghost" size="icon" title="Create box" aria-label={`Create box row ${idx+1}`} onClick={()=>handleBoxChange(row.id,'__create_new__')}><Plus className="h-4 w-4" /></Button>
+                <div className="w-40 min-w-0"><Select value={row.store || selectedStore} onValueChange={v=>updateRow(row.id,{store:v,locker:'',box:''})}><SelectTrigger aria-label={`Store row ${idx+1}`}><SelectValue /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
+                <div className="w-40 min-w-0"><Select value={row.locker||(row.store&&row.store!==selectedStore?'':selectedLocker)} onValueChange={v=>updateRow(row.id,{locker:v,box:''})}><SelectTrigger aria-label={`Locker row ${idx+1}`}><SelectValue placeholder="Locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===(row.store||selectedStore)).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>
+                <div className="w-40 min-w-0"><BoxPicker value={row.box} options={boxesInLocker(storeBoxes,row.store||selectedStore,row.locker||(row.store&&row.store!==selectedStore?'':selectedLocker))} onChange={v=>updateRow(row.id,{box:v})} label={`Box row ${idx+1}`} /></div><Button variant="ghost" size="icon" disabled={!row.locker&&(!selectedLocker||!!row.store&&row.store!==selectedStore)} title="Create box" aria-label={`Create box row ${idx+1}`} onClick={()=>handleBoxChange(row.id,'__create_new__')}><Plus className="h-4 w-4" /></Button>
                 <Button
                   variant="ghost"
                   size="icon"

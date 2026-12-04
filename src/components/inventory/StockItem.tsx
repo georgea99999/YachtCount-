@@ -1,5 +1,5 @@
 import BoxPicker from './BoxPicker';
-import { InventoryBox, InventoryStore, boxesInStore } from '@/lib/inventoryStores';
+import { InventoryBox, InventoryStore, InventoryLocker, boxesInLocker } from '@/lib/inventoryStores';
 import ProductName from './ProductName';
 import { StockEdit } from '@/lib/stockProduct';
 import { groupHistoryByMinute } from '@/lib/historyGroups';
@@ -38,6 +38,7 @@ interface StockItemProps {
   usageHistory?: UsageEntry[];
   allBoxNames?: string[];
   stores?: InventoryStore[];
+  lockers?: InventoryLocker[];
   storeBoxes?: InventoryBox[];
   showBox?: boolean;
 }
@@ -52,12 +53,13 @@ const StockItemRow = ({
   isSelected,
   onSelect,
   usageHistory = [],
-  allBoxNames = [], stores=[], storeBoxes=[],
+  allBoxNames = [], stores=[], lockers=[], storeBoxes=[],
   showBox = false,
 }: StockItemProps) => {
   const [editStore,setEditStore] = useState(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
-  const chooseStore = (value:string) => { setEditStore(value === 'unassigned' ? '' : value); };
-  const editBoxOptions = storeBoxes.length ? boxesInStore(storeBoxes,editStore || 'unassigned') : allBoxNames;
+  const [editLocker,setEditLocker]=useState(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
+  const chooseStore = (value:string) => { setEditStore(value);setEditLocker(''); };
+  const editBoxOptions = storeBoxes.length ? boxesInLocker(storeBoxes,editStore,editLocker) : allBoxNames;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -96,6 +98,7 @@ const StockItemRow = ({
     setEditSize(item.size ?? '');
     setEditBox(item.box);
     setEditStore(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
+    setEditLocker(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setIsEditing(true);
   };
@@ -107,6 +110,7 @@ const StockItemRow = ({
     setEditSize(item.size ?? '');
     setEditBox(item.box);
     setEditStore(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
+    setEditLocker(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setHistoryExpanded(false);
     setDetailsOpen(true);
@@ -211,7 +215,8 @@ const StockItemRow = ({
             <Input aria-label="Brand" placeholder="Brand (optional)" value={editBrand} onChange={e => setEditBrand(e.target.value)} />
             <Input aria-label="Size / Unit" placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} />
           </div>
-          {stores.length > 0 && <Select value={editStore||'unassigned'} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
+          {stores.length > 0 && <Select value={editStore} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
+          <Select value={editLocker} onValueChange={setEditLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
           <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} />
         </div>
         <div className="flex items-center justify-end gap-2">
@@ -331,7 +336,8 @@ const StockItemRow = ({
               <div className="space-y-1"><Label htmlFor={`brand-${item.id}`}>Brand</Label><Input id={`brand-${item.id}`} placeholder="Optional" value={editBrand} onChange={e => setEditBrand(e.target.value)} disabled={closing || !onEditItem} /></div>
               <div className="space-y-1"><Label htmlFor={`size-${item.id}`}>Size / Unit</Label><Input id={`size-${item.id}`} placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} disabled={closing || !onEditItem} /></div>
             </div>
-            {stores.length > 0 && <div className="space-y-1"><Label>Store / Section</Label><Select value={editStore||'unassigned'} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unassigned">Unassigned</SelectItem>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>}
+            {stores.length > 0 && <div className="space-y-1"><Label>Store / Section</Label><Select value={editStore} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>}
+            <div className="space-y-1"><Label>Locker</Label><Select value={editLocker} onValueChange={setEditLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0 space-y-1">
               <Label className="block min-h-10 sm:min-h-0" htmlFor={`box-${item.id}`}>Box / location</Label>

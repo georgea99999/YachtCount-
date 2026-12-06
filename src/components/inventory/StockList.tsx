@@ -91,7 +91,7 @@ const StockList = ({
     }
 
     const storeName = hierarchy?.stores.find(s => s.id === selectedStore)?.name ?? '';
-    const htmlContent = buildInventoryReportHtml(items, storeName, vesselName, new Date(), hierarchy?.lockers, hierarchy?.boxes);
+    const htmlContent = buildInventoryReportHtml(visibleItems, storeName, vesselName, new Date(), hierarchy?.lockers, hierarchy?.boxes);
 
     const printWindow = window.open('', '_blank');
     if (printWindow) {
@@ -391,7 +391,7 @@ const StockList = ({
 
       {hierarchy && <StoreManagement open={manageStoresOpen} onOpenChange={setManageStoresOpen} {...hierarchy} items={allVesselItems} />}
       {importOpen && <ImportInventoryDialog open={importOpen} onOpenChange={setImportOpen} onImport={onImportItems} />}
-      <StockTakeMode open={stockTakeOpen} onOpenChange={setStockTakeOpen} items={allVesselItems} stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes} selectedStore={selectedStore} onSetQuantity={onUpdateQuantityDirect} />
+      <StockTakeMode open={stockTakeOpen} onOpenChange={setStockTakeOpen} items={allVesselItems} stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes} selectedStore={selectedStore} selectedLocker={selectedLocker} vesselName={vesselName} onSetQuantity={onUpdateQuantityDirect} />
 
       {/* Send to Deck Order Dialog */}
       <SendToDeckOrderDialog

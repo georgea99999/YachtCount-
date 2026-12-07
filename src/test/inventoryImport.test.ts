@@ -21,7 +21,7 @@ describe('inventory CSV import', () => {
     expect(() => parseInventoryCsv('Product,Quantity\nLine,4')).toThrow('Product, Box and Quantity');
   });
   it('imports all requested fields with mandatory locker and qty', () => {
-    expect(parseInventoryCsv('Product,Brand,Size/unit,Locker,Min stock,Qty\nTeak Cleaner,Semco,500ml,Bosun Locker 1,2,5')).toEqual([
+    expect(parseInventoryCsv('Product,Brand,Size/unit,Box,Min stock,Qty\nTeak Cleaner,Semco,500ml,Bosun Locker 1,2,5')).toEqual([
       { name: 'Teak Cleaner', brand: 'Semco', size: '500ml', box: 'Bosun Locker 1', minQuantity: 2, quantity: 5 },
     ]);
   });
@@ -29,7 +29,7 @@ describe('inventory CSV import', () => {
     expect(() => parseInventoryCsv('Product,Brand,Size/unit,Min stock,Qty\nCleaner,Semco,500ml,2,5')).toThrow('Product, Box and Quantity');
   });
   it('rejects an empty locker on any row', () => {
-    expect(() => parseInventoryCsv('Product,Locker,Qty\nCleaner,Locker,5\nBrush,,3')).toThrow('Row 3');
+    expect(() => parseInventoryCsv('Product,Box,Qty\nCleaner,Locker,5\nBrush,,3')).toThrow('Row 3');
   });
   it('keeps a zero minimum and leaves blank minimum stock unset', () => {
     expect(parseInventoryCsv('Product,Box,Qty,Min stock\nCleaner,Locker,5,0\nBrush,Locker,3,')).toEqual([

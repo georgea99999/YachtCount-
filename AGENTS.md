@@ -19,6 +19,7 @@
 - Derive locker audit status from server-validated fully counted boxes in saved stock takes, matching stable item IDs; partial and legacy records cannot falsely mark a locker checked.
 - Existing-entry editors use the shared serialized autosave hook, flush before closing, and retain drafts on failure; creation remains explicit to prevent accidental entries.
 
-- Store hierarchy lives on vessel-scoped inventory_stores and custom_boxes.store_id; boxes retain vessel-unique names for compatible history/count references, and items inherit their store through their box. Admins own store management; legacy boxes remain unassigned until explicitly placed.
+- Location hierarchy uses vessel-scoped inventory_stores, inventory_lockers.store_id and custom_boxes.locker_id/store_id; boxes retain vessel-unique names so existing history/count references remain compatible. Database triggers validate locker/store/vessel agreement and guard non-empty deletion under write locks; legacy rows on other vessels remain untouched.
+- Validate all CSV location mappings with resolveImportLocations before writing boxes or items so conflicting locations cannot partially import invalid rows.
 - Page inventory reads in stable ID order and use searchable box pickers for large hierarchies so lists are not truncated at the Data API row limit.
 - Stock Take is always scoped to one real store (no All stores/Unassigned views); the last store is remembered per device, defaulting to the first store.

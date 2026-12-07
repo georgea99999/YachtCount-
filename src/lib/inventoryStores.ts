@@ -12,10 +12,10 @@ export function canDeleteLocation(type: 'store' | 'locker' | 'box', id: string, 
   return !items.some(i => i.box === id);
 }
 export function boxesInStore(boxes: InventoryBox[], store: string) {
-  return boxes.filter(b => !store || (store === 'unassigned' ? !b.store_id : b.store_id === store)).map(b => b.name).sort((a,b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
+  return boxes.filter(b => !!store && b.store_id === store).map(b => b.name).sort((a,b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
 }
 export function itemsInStore(items: StockItem[], boxes: InventoryBox[], store: string) {
-  if (!store) return items;
+  if (!store) return [];
   const names = new Set(boxesInStore(boxes, store));
   return items.filter(i => names.has(i.box));
 }

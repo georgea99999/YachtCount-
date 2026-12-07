@@ -9,6 +9,7 @@ const items = [
   { id: 'a', name: 'Rope', box: 'A locker', quantity: 5 },
   { id: 'b', name: 'Gloves', box: 'B locker', quantity: 4 },
 ];
+const locationProps={selectedStore:'bosun',stores:[{id:'bosun',name:'Bosun store',sort_order:0}],lockers:[{id:'locker-a',store_id:'bosun',name:'Locker A',sort_order:0}],storeBoxes:items.map(i=>({name:i.box,store_id:'bosun',locker_id:'locker-a'}))};
 
 describe('locker status and targeted counting', () => {
   it('jumps to the selected box without losing previously entered counts', async () => {
@@ -16,7 +17,7 @@ describe('locker status and targeted counting', () => {
       { box: 'A locker', finished_at: null, counted_by_username: null },
       { box: 'B locker', finished_at: '2026-11-19T06:25:00Z', counted_by_username: 'John Smith' },
     ] });
-    render(<StockTakeMode open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
+    render(<StockTakeMode {...locationProps} open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Counted Rope'), { target: { value: '3' } });
     fireEvent.click(screen.getByLabelText('Confirm Rope count'));
     fireEvent.click(screen.getByRole('button', { name: 'Locker status' }));
@@ -33,7 +34,7 @@ describe('locker status and targeted counting', () => {
       id: 'take', started_at: payload.started_at, finished_at: payload.finished_at,
       counted_by_username: 'John Smith', lines: payload.lines,
     } }) }) }));
-    render(<StockTakeMode open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
+    render(<StockTakeMode {...locationProps} open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
     fireEvent.click(screen.getByLabelText('Confirm Rope count'));
     fireEvent.click(screen.getByRole('button', { name: 'Finish now' }));
     await waitFor(() => expect(insert).toHaveBeenCalled());
@@ -42,7 +43,7 @@ describe('locker status and targeted counting', () => {
 
   it('can retry a failed status request instead of presenting unchecked boxes', async () => {
     rpc.mockResolvedValueOnce({ error: { message: 'Unavailable' } }).mockResolvedValueOnce({ data: [] });
-    render(<StockTakeMode open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
+    render(<StockTakeMode {...locationProps} open onOpenChange={vi.fn()} items={items} onSetQuantity={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Locker status' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await screen.findByText('No boxes added yet.');

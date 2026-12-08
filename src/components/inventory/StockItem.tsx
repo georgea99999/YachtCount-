@@ -23,7 +23,7 @@ import { isLowStock } from '@/lib/lowStock';
 import { toast } from 'sonner';
 import MobileSwipeActions from './MobileSwipeActions';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
 interface StockItemProps {
@@ -40,6 +40,7 @@ interface StockItemProps {
   stores?: InventoryStore[];
   lockers?: InventoryLocker[];
   storeBoxes?: InventoryBox[];
+  onCreateBox?: (name: string, storeId: string, lockerId?: string) => Promise<boolean>;
   showBox?: boolean;
 }
 
@@ -53,12 +54,16 @@ const StockItemRow = ({
   isSelected,
   onSelect,
   usageHistory = [],
-  allBoxNames = [], stores=[], lockers=[], storeBoxes=[],
+  allBoxNames = [], stores=[], lockers=[], storeBoxes=[], onCreateBox,
   showBox = false,
 }: StockItemProps) => {
   const [editStore,setEditStore] = useState(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
   const [editLocker,setEditLocker]=useState(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
-  const chooseStore = (value:string) => { setEditStore(value);setEditLocker(''); };
+  const [createBoxOpen, setCreateBoxOpen] = useState(false);
+  const [newBoxName, setNewBoxName] = useState('');
+  const [creatingBox, setCreatingBox] = useState(false);
+  const chooseStore = (value:string) => { setEditStore(value); setEditLocker(''); setEditBox(''); };
+  const chooseLocker = (value:string) => { setEditLocker(value); setEditBox(''); };
   const editBoxOptions = storeBoxes.length ? boxesInLocker(storeBoxes,editStore,editLocker) : allBoxNames;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
@@ -118,10 +123,14 @@ const StockItemRow = ({
 
   const initialDetails = { name: item.name, brand: item.brand ?? '', size: item.size ?? '', box: item.box, min: minQuantity ?? null };
   const draftDetails = {
-    name: editName.trim() || savedName.current, brand: editBrand.trim(), size: editSize.trim(), box: editBox || item.box,
+    name: editName.trim() || savedName.current, brand: editBrand.trim(), size: editSize.trim(), box: editBox,
     min: detailsMin.trim() === '' ? null : Math.max(0, parseInt(detailsMin) || 0),
   };
   const autosave = useEditAutosave(detailsOpen || isEditing ? item.id : null, initialDetails, draftDetails, async draft => {
+    if (storeBoxes.length && (!draft.box || !editBoxOptions.includes(draft.box))) {
+      toast.error('Choose a box in this locker');
+      return false;
+    }
     if (draft.min !== (minQuantity ?? null)) {
       const { error } = await supabase.from('stock_items').update({ min_quantity: draft.min }).eq('id', item.id);
       if (error) throw error;
@@ -146,6 +155,31 @@ const StockItemRow = ({
     if (!editName.trim()) setEditName(savedName.current);
     void autosave.flush();
   };
+  const handleCreateBox = async () => {
+    const name = newBoxName.trim();
+    if (!name || !onCreateBox || !editLocker || creatingBox) return;
+    setCreatingBox(true);
+    const created = await onCreateBox(name, editStore, editLocker);
+    setCreatingBox(false);
+    if (!created) return;
+    setEditBox(name);
+    setNewBoxName('');
+    setCreateBoxOpen(false);
+  };
+  const createBoxDialog = (
+    <Dialog open={createBoxOpen} onOpenChange={setCreateBoxOpen}>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Create New Box</DialogTitle></DialogHeader>
+        <form onSubmit={e => { e.preventDefault(); void handleCreateBox(); }} className="space-y-4">
+          <Input aria-label="New box name" placeholder="Enter box name..." value={newBoxName} onChange={e => setNewBoxName(e.target.value)} autoFocus />
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={creatingBox} onClick={() => setCreateBoxOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={!newBoxName.trim() || !editLocker || creatingBox}>{creatingBox ? 'Creating…' : 'Create Box'}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 
   const HISTORY_PREVIEW_COUNT = 3;
   const renderHistoryEntry = (entry: UsageEntry, idx: number) => (
@@ -203,6 +237,7 @@ const StockItemRow = ({
 
   if (isEditing) {
     return (
+      <>
       <div onBlur={blurEditor} className="border-b border-border p-3 bg-accent/20 space-y-2">
         <div className="space-y-2">
           <Input
@@ -216,14 +251,18 @@ const StockItemRow = ({
             <Input aria-label="Size / Unit" placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} />
           </div>
           {stores.length > 0 && <Select value={editStore} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
-          <Select value={editLocker} onValueChange={setEditLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
-          <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} />
+          <Select value={editLocker} onValueChange={chooseLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
+          <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} label="Choose a box in this locker" />
+              {!editBox && <p className="text-xs text-muted-foreground">Choose a box in this locker.</p>}
+              {onCreateBox && <Button type="button" size="sm" variant="ghost" disabled={!editLocker} onClick={() => setCreateBoxOpen(true)}><Plus className="mr-1 h-4 w-4" />Create box</Button>}
         </div>
         <div className="flex items-center justify-end gap-2">
           <EditSaveStatus status={autosave.status} onRetry={() => void autosave.flush()} />
           <Button variant="ghost" size="icon" aria-label="Close editor" disabled={closing} onClick={() => void closeEditor()}><X className="h-4 w-4" /></Button>
         </div>
       </div>
+      {createBoxDialog}
+      </>
     );
   }
 
@@ -337,11 +376,13 @@ const StockItemRow = ({
               <div className="space-y-1"><Label htmlFor={`size-${item.id}`}>Size / Unit</Label><Input id={`size-${item.id}`} placeholder="e.g. 500ml" value={editSize} onChange={e => setEditSize(e.target.value)} disabled={closing || !onEditItem} /></div>
             </div>
             {stores.length > 0 && <div className="space-y-1"><Label>Store / Section</Label><Select value={editStore} onValueChange={chooseStore}><SelectTrigger aria-label="Item store"><SelectValue /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>}
-            <div className="space-y-1"><Label>Locker</Label><Select value={editLocker} onValueChange={setEditLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Locker</Label><Select value={editLocker} onValueChange={chooseLocker}><SelectTrigger aria-label="Item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===editStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0 space-y-1">
               <Label className="block min-h-10 sm:min-h-0" htmlFor={`box-${item.id}`}>Box / location</Label>
-              <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} />
+              <BoxPicker value={editBox} options={editBoxOptions} onChange={setEditBox} label="Choose a box in this locker" />
+              {!editBox && <p className="text-xs text-muted-foreground">Choose a box in this locker.</p>}
+              {onCreateBox && <Button type="button" size="sm" variant="ghost" disabled={!editLocker} onClick={() => setCreateBoxOpen(true)}><Plus className="mr-1 h-4 w-4" />Create box</Button>}
             </div>
             <div className="min-w-0 space-y-1">
               <Label className="block min-h-10 sm:min-h-0" htmlFor={`details-min-${item.id}`}>Minimum stock alert</Label>
@@ -358,6 +399,7 @@ const StockItemRow = ({
           </form>
         </DialogContent>
       </Dialog>
+      {createBoxDialog}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetContent side="bottom" className="mx-auto max-h-[85dvh] max-w-2xl overflow-y-auto rounded-t-lg px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] motion-reduce:transition-none">
           <SheetHeader className="pr-6 text-left">

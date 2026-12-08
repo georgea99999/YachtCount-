@@ -1,9 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import StockItemRow from '@/components/inventory/StockItem';
 
 const { update, eq } = vi.hoisted(() => ({ update: vi.fn(), eq: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ update }) } }));
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+});
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 function setup(canDelete = true) {
@@ -16,6 +20,21 @@ function setup(canDelete = true) {
     usageHistory={[{ itemName: 'Deck brush', box: 'Locker', quantity: 2, date: '2026-11-12T09:00:00Z', actorUsername: 'John Smith' }]} />);
   fireEvent.click(screen.getByRole('button', { name: 'Manage Deck brush' }));
   return { edit, remove };
+}
+
+function setupLocations() {
+  update.mockReturnValue({ eq });
+  eq.mockResolvedValue({ error: null });
+  const edit = vi.fn();
+  const createBox = vi.fn().mockResolvedValue(true);
+  render(<StockItemRow item={{ id: 'stock-1', name: 'Deck brush', box: 'A1', quantity: 5 }}
+    onUpdateQuantity={vi.fn()} onUpdateQuantityDirect={vi.fn()} onDelete={vi.fn()} onEditItem={edit}
+    stores={[{ id: 'store-1', name: 'Bosun Store', sort_order: 0 }]}
+    lockers={[{ id: 'locker-a', name: 'Locker A', store_id: 'store-1', sort_order: 0 }, { id: 'locker-b', name: 'Locker B', store_id: 'store-1', sort_order: 1 }]}
+    storeBoxes={[{ name: 'A1', store_id: 'store-1', locker_id: 'locker-a' }, { name: 'B1', store_id: 'store-1', locker_id: 'locker-b' }]}
+    onCreateBox={createBox} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Manage Deck brush' }));
+  return { edit, createBox };
 }
 
 describe('desktop product details', () => {
@@ -84,5 +103,31 @@ describe('desktop product details', () => {
     const crew = setup(false);
     expect(screen.queryByRole('button', { name: 'Delete Item' })).not.toBeInTheDocument();
     expect(crew.remove).not.toHaveBeenCalled();
+  });
+
+  it('requires a box from the newly selected locker before saving the move', async () => {
+    const { edit } = setupLocations();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Item locker' }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Locker B' }));
+    expect(screen.getByRole('combobox', { name: 'Choose a box in this locker' })).toHaveTextContent('Choose a box in this locker');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByText('Not saved')).toBeInTheDocument());
+    expect(edit).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Choose a box in this locker' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'B1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(edit).toHaveBeenCalledWith('stock-1', { name: 'Deck brush', box: 'B1' }));
+  });
+
+  it('creates and selects a box without leaving the item editor', async () => {
+    const { createBox } = setupLocations();
+    fireEvent.click(screen.getByRole('button', { name: 'Create box' }));
+    fireEvent.change(screen.getByLabelText('New box name'), { target: { value: 'A2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Box' }));
+    await waitFor(() => expect(createBox).toHaveBeenCalledWith('A2', 'store-1', 'locker-a'));
+    expect(screen.getByRole('combobox', { name: 'Choose a box in this locker' })).toHaveTextContent('A2');
   });
 });

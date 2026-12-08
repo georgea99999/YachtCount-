@@ -339,6 +339,7 @@ const StockList = ({
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}
+                onCreateBox={canManageStores ? hierarchy?.createBox : undefined}
                 allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
               />
             ))
@@ -355,6 +356,7 @@ const StockList = ({
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}
+                onCreateBox={canManageStores ? hierarchy?.createBox : undefined}
                 allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
                 showBox
               />
@@ -379,6 +381,7 @@ const StockList = ({
                     onSelect={handleSelectForOrder}
                     usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}
+                    onCreateBox={canManageStores ? hierarchy?.createBox : undefined}
                     allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
                   />
                 ))}

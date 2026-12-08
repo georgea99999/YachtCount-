@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { useInventoryStores } from '@/hooks/useInventoryStores';
 import { itemsInStore } from '@/lib/inventoryStores';
-import { resolveImportLocations } from '@/lib/inventoryLocationImport';
 import { InventoryImportItem } from '@/lib/inventoryImport';
 import { TabType } from '@/types/inventory';
 import { useInventory } from '@/hooks/useInventory';
@@ -94,12 +93,7 @@ const Index = ({ onLogout }: IndexProps) => {
     setSelectedBox('');
   }, [hierarchy.stores, selectedStore, setSelectedBox]);
   const importItems = async (rows: InventoryImportItem[]) => {
-    let assignments;
-    try { assignments=resolveImportLocations(rows,hierarchy.stores,hierarchy.lockers,hierarchy.boxes,selectedStore); }
-    catch(error) { toast.error(error instanceof Error?error.message:'Invalid locations'); return false; }
-    for (const [name,location] of assignments) {
-      if (!hierarchy.boxes.some(b => b.name === name) && !await hierarchy.createBox(name,location.store,location.locker)) return false;
-    }
+    await hierarchy.ensureImportLocations(rows, selectedStore, crew?.owner ?? false);
     const result = await addStockItems(rows); await hierarchy.refresh(); return result;
   };
 

@@ -1,3 +1,4 @@
+- [ ] Create CSV-named stores, lockers and boxes automatically; validate all mappings before writes and verify import persistence.
 - [x] Add mandatory user-named lockers between stores and boxes, full Admin location management and safe deletion, locker-scoped entry/import/count/export; 111 tests passed; signed-in isolated test Admin verified creation, rename, reassignment, count/import reload persistence, exports, empty deletion and desktop/phone layouts; crew direct requests rejected.
 - [x] Clear only M/Y Yacht Count test inventory and locations; preserved crew, To Do, Deck Order and other vessels. Do not clear locations subsequently added by the user.
 - [x] Show the header search only on Stock Take and clear any typed query on tab change; verified signed in on desktop and phone.

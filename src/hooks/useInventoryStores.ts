@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { InventoryBox, InventoryStore, InventoryLocker } from '@/lib/inventoryStores';
 import { toast } from 'sonner';
+import { InventoryImportItem } from '@/lib/inventoryImport';
+import { planImportLocations } from '@/lib/inventoryLocationImport';
 export function useInventoryStores(vesselId?: string) {
   const [stores, setStores] = useState<InventoryStore[]>([]);
   const [boxes, setBoxes] = useState<InventoryBox[]>([]);
@@ -76,5 +78,30 @@ export function useInventoryStores(vesselId?: string) {
     if(error) { toast.error(error.message); return false; }
     await refresh(); return true;
   };
-  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox };
+  const ensureImportLocations = async (rows: InventoryImportItem[], selectedStore: string, canCreate: boolean) => {
+    const plan = planImportLocations(rows, stores, lockers, boxes, selectedStore);
+    if ((plan.stores.length || plan.lockers.length || plan.boxes.length) && !canCreate) {
+      throw new Error('Ask a vessel Admin to import this CSV: it contains new locations.');
+    }
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) throw new Error('Sign in again before importing inventory.');
+    // Batch writes in dependency order, without a full hierarchy reload for every box.
+    try {
+      for (let offset = 0; offset < plan.stores.length; offset += 500) {
+        const { error } = await supabase.from('inventory_stores').insert(plan.stores.slice(offset, offset + 500));
+        if (error) throw new Error(error.message);
+      }
+      for (let offset = 0; offset < plan.lockers.length; offset += 500) {
+        const { error } = await supabase.from('inventory_lockers').insert(plan.lockers.slice(offset, offset + 500));
+        if (error) throw new Error(error.message);
+      }
+      for (let offset = 0; offset < plan.boxes.length; offset += 500) {
+        const { error } = await supabase.from('custom_boxes').insert(plan.boxes.slice(offset, offset + 500).map(box => ({ ...box, user_id: user.id })));
+        if (error) throw new Error(error.message);
+      }
+    } finally {
+      await refresh();
+    }
+  };
+  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox,ensureImportLocations };
 }

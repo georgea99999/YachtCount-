@@ -33,6 +33,7 @@ export default function ImportInventoryDialog({ open, onOpenChange, onImport }: 
   };
 
   const importItems = async () => {
+    setError('');
     setBusy(true);
     try {
       const saved = await onImport(items);
@@ -42,8 +43,8 @@ export default function ImportInventoryDialog({ open, onOpenChange, onImport }: 
       }
       toast.success(`Imported ${items.length} items`);
       onOpenChange(false);
-    } catch {
-      setError('Import was not saved. Please try again.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Import was not saved. Please try again.');
     } finally {
       setBusy(false);
     }

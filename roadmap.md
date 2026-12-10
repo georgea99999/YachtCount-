@@ -1,3 +1,4 @@
+- [x] Fix Stock Take Sort across visible boxes; all menu choices, selected indicator, default grouping and reload verified with an isolated signed-in test crew on mobile and desktop; temporary vessel removed; 126 tests passed.
 - [x] Create CSV-named stores, lockers and boxes automatically, validating all mappings before writes; logic tests pass, live import not browser-tested.
 - [x] Add mandatory user-named lockers between stores and boxes, full Admin location management and safe deletion, locker-scoped entry/import/count/export; 111 tests passed; signed-in isolated test Admin verified creation, rename, reassignment, count/import reload persistence, exports, empty deletion and desktop/phone layouts; crew direct requests rejected.
 - [x] Clear only M/Y Yacht Count test inventory and locations; preserved crew, To Do, Deck Order and other vessels. Do not clear locations subsequently added by the user.

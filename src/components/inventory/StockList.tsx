@@ -22,7 +22,8 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Card, CardContent } from '@/components/ui/card';
@@ -139,7 +140,7 @@ const StockList = ({
     return acc;
   }, {} as Record<string, StockItem[]>);
 
-  // Box names in the order they appear in the data (used for manual drag reorder)
+  // Collect all scoped boxes, including empty boxes, for the picker.
   const boxNamesInDataOrder = useMemo(() => {
     const order: string[] = [];
     const scopedBoxes = hierarchy?.boxes.filter(b => b.store_id===selectedStore&&(!selectedLocker||b.locker_id===selectedLocker)).map(b=>b.name) ?? [];
@@ -273,21 +274,23 @@ const StockList = ({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="bg-popover">
-            <DropdownMenuItem onClick={() => setSortOption('default')}>
+            <DropdownMenuRadioGroup value={sortOption} onValueChange={value => setSortOption(value as SortOption)}>
+            <DropdownMenuRadioItem value="default">
               Default (A-Z)
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSortOption('name-asc')}>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="name-asc">
               Name (A-Z)
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSortOption('name-desc')}>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="name-desc">
               Name (Z-A)
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSortOption('qty-asc')}>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="qty-asc">
               Quantity (Low to High)
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setSortOption('qty-desc')}>
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="qty-desc">
               Quantity (High to Low)
-            </DropdownMenuItem>
+            </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -343,7 +346,7 @@ const StockList = ({
                 allBoxNames={Array.from(new Set([...allVesselItems.map(i=>i.box), ...(hierarchy?.boxes.map(b=>b.name) ?? [])]))}
               />
             ))
-          ) : searchTerm ? (
+          ) : searchTerm || sortOption !== 'default' ? (
             sortedItems.map(item => (
               <StockItemRow
                 key={item.id}

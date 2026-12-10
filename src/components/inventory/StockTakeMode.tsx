@@ -33,7 +33,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
   const [countLocker,setCountLocker]=useState(selectedLocker);
   const items=useMemo(()=>itemsInStore(sourceItems,storeBoxes,countStore).filter(i=>!countLocker||storeBoxes.some(b=>b.name===i.box&&b.locker_id===countLocker)),[sourceItems,storeBoxes,countStore,countLocker]);
   const lockerName=(boxName:string)=>lockers.find(l=>l.id===storeBoxes.find(b=>b.name===boxName)?.locker_id)?.name??'';
-  const changeLocation=(store:string,locker:string)=>{setCountStore(store);setCountLocker(locker);setBoxIndex(0);setCounted({});setDrafts({});setStartedAt(new Date().toISOString());setExpected(Object.fromEntries(sourceItems.map(i=>[i.id,i.quantity])));};
+  const changeLocation=(store:string,locker:string)=>{setCountStore(store);setCountLocker(locker);setBoxIndex(0);};
   const [view, setView] = useState<'count' | 'summary' | 'history' | 'lockers'>('count');
   const [startedAt, setStartedAt] = useState(() => new Date().toISOString());
   const [expected, setExpected] = useState<Record<string, number>>({});
@@ -52,7 +52,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
     setCountStore(selectedStore);setCountLocker(selectedLocker);
     setView('count'); setBoxIndex(0); setCounted({}); setDrafts({}); setSaved(null);
     setStartedAt(new Date().toISOString());
-    setExpected(Object.fromEntries(items.map(i => [i.id, i.quantity])));
+    setExpected(Object.fromEntries(sourceItems.map(i => [i.id, i.quantity])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -61,6 +61,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
   const boxItems = useMemo(() => sortInventoryItems(items.filter(i => i.box === box)), [items, box]);
   const total = items.length;
   const done = items.filter(i=>counted[i.id] !== undefined).length;
+  const sessionDone = sourceItems.filter(i=>counted[i.id] !== undefined).length;
 
   const record = (item: StockItem, value: number) => {
     const v = Math.max(0, Math.floor(value));
@@ -76,7 +77,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
     if (Number.isFinite(n)) record(item, n);
   };
 
-  const lines = (): StockTakeLine[] => items.filter(i => counted[i.id] !== undefined).map(i => ({
+  const lines = (): StockTakeLine[] => sourceItems.filter(i => counted[i.id] !== undefined).map(i => ({
     itemId: i.id, name: stockProductLabel(i), box: i.box, expected: expected[i.id] ?? i.quantity, counted: counted[i.id],
   }));
 
@@ -123,7 +124,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
         {view === 'count' && stores.length > 0 && <Select value={countStore} onValueChange={v=>changeLocation(v,'')}><SelectTrigger aria-label="Count store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
         {view==='count'&&lockers.some(l=>l.store_id===countStore)&&<Select value={countLocker||'all-lockers'} onValueChange={v=>changeLocation(countStore,v==='all-lockers'?'':v)}><SelectTrigger aria-label="Count locker"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{lockers.filter(l=>l.store_id===countStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>}
         {view === 'count' && (
-          total === 0 ? <><p className="text-sm text-muted-foreground py-6 text-center">Add items before starting a stock take.</p><Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 self-start"><ListChecks className="h-4 w-4" />Locker status</Button></> : <>
+          total === 0 ? <><p className="text-sm text-muted-foreground py-6 text-center">Add items before starting a stock take.</p><Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 self-start"><ListChecks className="h-4 w-4" />Locker status</Button>{sessionDone > 0 && <Button disabled={saving} onClick={finish}>Finish stock take</Button>}</> : <>
             <div className="space-y-1">
               <div className="flex justify-between text-xs text-muted-foreground"><span>{done} of {total} items counted</span><span>Box {boxIndex + 1} of {boxes.length}</span></div>
               <Progress value={(done / total) * 100} className="h-2" />
@@ -166,7 +167,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
                 ? <Button onClick={() => setBoxIndex(i => i + 1)}>Next box</Button>
                 : <Button disabled={saving} onClick={finish}>{saving ? 'Saving…' : 'Finish stock take'}</Button>}
             </div>
-            {boxIndex < boxes.length - 1 && done > 0 && <Button disabled={saving} variant="link" size="sm" className="self-center h-auto p-0" onClick={finish}>Finish now</Button>}
+            {boxIndex < boxes.length - 1 && sessionDone > 0 && <Button disabled={saving} variant="link" size="sm" className="self-center h-auto p-0" onClick={finish}>Finish now</Button>}
           </>
         )}
 

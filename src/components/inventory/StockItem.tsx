@@ -42,6 +42,7 @@ interface StockItemProps {
   storeBoxes?: InventoryBox[];
   onCreateBox?: (name: string, storeId: string, lockerId?: string) => Promise<boolean>;
   showBox?: boolean;
+  onEditingChange?: (item: StockItemType, open: boolean) => void;
 }
 
 const StockItemRow = ({ 
@@ -56,6 +57,7 @@ const StockItemRow = ({
   usageHistory = [],
   allBoxNames = [], stores=[], lockers=[], storeBoxes=[], onCreateBox,
   showBox = false,
+  onEditingChange,
 }: StockItemProps) => {
   const [editStore,setEditStore] = useState(storeBoxes.find(b=>b.name===item.box)?.store_id || '');
   const [editLocker,setEditLocker]=useState(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
@@ -106,6 +108,7 @@ const StockItemRow = ({
     setEditLocker(storeBoxes.find(b=>b.name===item.box)?.locker_id??'');
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setIsEditing(true);
+    onEditingChange?.(item, true);
   };
 
   const openDetails = () => {
@@ -119,6 +122,7 @@ const StockItemRow = ({
     setDetailsMin(minQuantity != null ? String(minQuantity) : '');
     setHistoryExpanded(false);
     setDetailsOpen(true);
+    onEditingChange?.(item, true);
   };
 
   const initialDetails = { name: item.name, brand: item.brand ?? '', size: item.size ?? '', box: item.box, min: minQuantity ?? null };
@@ -147,7 +151,7 @@ const StockItemRow = ({
   const closeEditor = async () => {
     if (closing) return;
     setClosing(true);
-    if (await autosave.flush()) { setDetailsOpen(false); setIsEditing(false); }
+    if (await autosave.flush()) { setDetailsOpen(false); setIsEditing(false); onEditingChange?.(item, false); }
     else toast.error('Changes not saved. Please retry before closing.');
     setClosing(false);
   };
@@ -391,7 +395,7 @@ const StockItemRow = ({
             </div>
             <div className="border-t border-border">{renderHistory(true)}</div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              {canDelete && <Button type="button" variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={closing} onClick={async () => { if (await autosave.flush()) { setDetailsOpen(false); onDelete(item.id); } }}>
+              {canDelete && <Button type="button" variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={closing} onClick={async () => { if (await autosave.flush()) { setDetailsOpen(false); onEditingChange?.(item, false); onDelete(item.id); } }}>
                 <Trash2 className="mr-1 h-4 w-4" />Delete Item
               </Button>}
 

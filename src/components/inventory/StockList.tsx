@@ -84,6 +84,16 @@ const StockList = ({
   const [sortOption, setSortOption] = useState<SortOption>('default');
   const [outOfStockOnly, setOutOfStockOnly] = useState(false);
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  // Keep active editors under their original parent until they explicitly close.
+  const [editingItems, setEditingItems] = useState<Record<string, StockItem>>({});
+  const handleEditingChange = (item: StockItem, open: boolean) => {
+    setEditingItems(current => {
+      if (open) return { ...current, [item.id]: current[item.id] ?? item };
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
+  };
 
   const handleExportPDF = () => {
     if (items.length === 0) {
@@ -121,22 +131,28 @@ const StockList = ({
   const lockerBoxNames=new Set(hierarchy?.boxes.filter(b=>b.store_id===selectedStore&&(!selectedLocker||b.locker_id===selectedLocker)).map(b=>b.name));
   const lockerItems=hierarchy?allItems.filter(i=>lockerBoxNames.has(i.box)):allItems;
   // Out-of-stock filter spans all boxes but still respects search
-  const visibleItems = (outOfStockOnly || lowStockOnly)
+  const filteredItems = (outOfStockOnly || lowStockOnly)
     ? lockerItems.filter(i => {
         if (outOfStockOnly ? i.quantity > 0 : !isLowStock(i)) return false;
         return stockMatchesSearch(i, searchTerm);
       })
     : items.filter(i=>!hierarchy||lockerBoxNames.has(i.box));
+  const visibleItems = [...filteredItems];
+  Object.keys(editingItems).forEach(id => {
+    const current = allVesselItems.find(item => item.id === id);
+    if (current && !visibleItems.some(item => item.id === id)) visibleItems.push(current);
+  });
 
   // Sort items based on selected option
   const sortedItems = sortInventoryItems(visibleItems, sortOption);
 
   // Group items by box
   const groupedItems = sortedItems.reduce((acc, item) => {
-    if (!acc[item.box]) {
-      acc[item.box] = [];
+    const box = editingItems[item.id]?.box ?? item.box;
+    if (!acc[box]) {
+      acc[box] = [];
     }
-    acc[item.box].push(item);
+    acc[box].push(item);
     return acc;
   }, {} as Record<string, StockItem[]>);
 
@@ -150,8 +166,11 @@ const StockList = ({
         order.push(item.box);
       }
     });
+    Object.values(editingItems).forEach(item => {
+      if (!order.includes(item.box)) order.push(item.box);
+    });
     return order;
-  }, [allItems, hierarchy?.boxes, selectedStore, selectedLocker]);
+  }, [allItems, hierarchy?.boxes, selectedStore, selectedLocker, editingItems]);
 
   // Box chips and the item edit dropdown list alphabetically
   const allBoxNames = useMemo(() => sortBoxNames(boxNamesInDataOrder), [boxNamesInDataOrder]);
@@ -339,6 +358,7 @@ const StockList = ({
                 onDelete={onDelete}
                       canDelete={canDelete}
                 onEditItem={onEditItem}
+                onEditingChange={handleEditingChange}
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}
@@ -356,6 +376,7 @@ const StockList = ({
                 onDelete={onDelete}
                 canDelete={canDelete}
                 onEditItem={onEditItem}
+                onEditingChange={handleEditingChange}
                 onSelect={handleSelectForOrder}
                 usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}
@@ -381,6 +402,7 @@ const StockList = ({
                     onDelete={onDelete}
                       canDelete={canDelete}
                     onEditItem={onEditItem}
+                    onEditingChange={handleEditingChange}
                     onSelect={handleSelectForOrder}
                     usageHistory={usageHistory}
                 stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes}

@@ -18,6 +18,8 @@
 - Keep optional inventory brand/size separate from the product name and share product display/search helpers across stock views; metadata stays searchable and survives cloud reloads and restores.
 - Derive locker audit status from server-validated fully counted boxes in saved stock takes, matching stable item IDs; partial and legacy records cannot falsely mark a locker checked.
 - Existing-entry editors use the shared serialized autosave hook, flush before closing, and retain drafts on failure; creation remains explicit to prevent accidental entries.
+- Pin active stock editors to their original list parent and retain them through filters until successful close; autosaved location moves must not unmount drafts.
+- Guided stock takes retain a session-wide expected snapshot, drafts and counted IDs across location filters; save all counted source items so prior locations remain in audit history.
 
 - Location hierarchy uses vessel-scoped inventory_stores, inventory_lockers.store_id and custom_boxes.locker_id/store_id; boxes retain vessel-unique names so existing history/count references remain compatible. Database triggers validate locker/store/vessel agreement and guard non-empty deletion under write locks; legacy rows on other vessels remain untouched.
 - Plan and validate the full CSV hierarchy with planImportLocations/resolveImportLocations before any writes; create only explicitly named missing locations in dependency-ordered batches under existing server permissions, so conflicts cannot partially import invalid rows.

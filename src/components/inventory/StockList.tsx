@@ -136,6 +136,7 @@ const StockList = ({
         if (outOfStockOnly ? i.quantity > 0 : !isLowStock(i)) return false;
         return stockMatchesSearch(i, searchTerm);
       })
+    : searchTerm.trim() ? items // product search spans every store
     : items.filter(i=>!hierarchy||lockerBoxNames.has(i.box));
   const visibleItems = [...filteredItems];
   Object.keys(editingItems).forEach(id => {

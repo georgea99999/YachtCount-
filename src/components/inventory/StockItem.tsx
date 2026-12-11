@@ -317,7 +317,7 @@ const StockItemRow = ({
             )}
             {showBox && item.box && (
               <span className="flex-shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {item.box}
+                {(()=>{const b=storeBoxes.find(x=>x.name===item.box);const st=stores.find(x=>x.id===b?.store_id)?.name;return st?`${st} · ${item.box}`:item.box;})()}
               </span>
             )}
           </div>

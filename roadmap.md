@@ -1,3 +1,4 @@
+- [x] Add printable trial QR label for Bosun Store · Locker A; decoded printed QR, verified signed-in desktop/phone landing and print button with isolated crew; published app needs updating before physical trial.
 - [ ] Verify and fix count loss when switching stock-take locations; preserve all counted lines in saved history.
 - [ ] Verify and fix stock editors unmounting after autosaved location moves, including grouped and filtered lists.
 - [x] Fix Stock Take Sort across visible boxes; all menu choices, selected indicator, default grouping and reload verified with an isolated signed-in test crew on mobile and desktop; temporary vessel removed; 126 tests passed.

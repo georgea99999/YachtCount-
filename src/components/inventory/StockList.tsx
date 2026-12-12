@@ -418,7 +418,7 @@ const StockList = ({
       </div>
       </div>
 
-      {hierarchy && <StoreManagement open={manageStoresOpen} onOpenChange={setManageStoresOpen} {...hierarchy} items={allVesselItems} />}
+      {hierarchy && <StoreManagement open={manageStoresOpen} onOpenChange={setManageStoresOpen} {...hierarchy} items={allVesselItems} vesselName={vesselName} />}
       {importOpen && <ImportInventoryDialog open={importOpen} onOpenChange={setImportOpen} onImport={onImportItems} />}
       <StockTakeMode open={stockTakeOpen} onOpenChange={setStockTakeOpen} items={allVesselItems} stores={hierarchy?.stores} lockers={hierarchy?.lockers} storeBoxes={hierarchy?.boxes} selectedStore={selectedStore} selectedLocker={selectedLocker} vesselName={vesselName} onSetQuantity={onUpdateQuantityDirect} />
 

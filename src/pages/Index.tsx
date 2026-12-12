@@ -17,6 +17,7 @@ import FloatingAddButton from '@/components/FloatingAddButton';
 import { toast } from 'sonner';
 import { useCrew } from '@/hooks/useCrew';
 import { CrewPanel } from '@/components/CrewPanel';
+import { resolveLockerLink } from '@/lib/lockerQr';
 
 interface IndexProps {
   onLogout?: () => void;
@@ -27,6 +28,8 @@ const Index = ({ onLogout }: IndexProps) => {
   const hierarchy = useInventoryStores(crew?.vesselId);
   const [selectedStore, setSelectedStore] = useState('');
   const [selectedLocker,setSelectedLocker]=useState('');
+  const [pendingLockerLink] = useState(() => new URLSearchParams(window.location.search));
+  const [lockerLinkApplied, setLockerLinkApplied] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('stock');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -82,16 +85,32 @@ const Index = ({ onLogout }: IndexProps) => {
   } = useDeckOrder(crew?.vesselId);
 
   const scopedStock = itemsInStore(stockItems, hierarchy.boxes, selectedStore);
+  useEffect(() => {
+    if (lockerLinkApplied || !pendingLockerLink.has('locker')) return;
+    const location = resolveLockerLink(pendingLockerLink, hierarchy.stores, hierarchy.lockers);
+    if (!location) return;
+    setSelectedStore(location.store);
+    setSelectedLocker(location.locker);
+    setSelectedBox('');
+    setSearchTerm('');
+    setActiveTab('stock');
+    localStorage.setItem('yc_last_store', location.store);
+    setLockerLinkApplied(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('store'); url.searchParams.delete('locker');
+    window.history.replaceState(window.history.state, '', url);
+  }, [hierarchy.stores, hierarchy.lockers, pendingLockerLink, lockerLinkApplied, setSelectedBox, setSearchTerm]);
   const changeStore = (value: string) => { setSelectedStore(value); setSelectedLocker(''); setSelectedBox(''); localStorage.setItem('yc_last_store', value); };
   // Stock Take is always scoped to one real store: restore this device's last store, else the first.
   useEffect(() => {
+    if (!lockerLinkApplied && resolveLockerLink(pendingLockerLink, hierarchy.stores, hierarchy.lockers)) return;
     const ids = hierarchy.stores.map(s => s.id);
     if (!ids.length) { setSelectedStore(''); setSelectedLocker(''); setSelectedBox(''); return; }
     if (ids.includes(selectedStore)) return;
     const saved = localStorage.getItem('yc_last_store') ?? '';
     setSelectedStore(ids.includes(saved) ? saved : ids[0]);
     setSelectedBox('');
-  }, [hierarchy.stores, selectedStore, setSelectedBox]);
+  }, [hierarchy.stores, hierarchy.lockers, selectedStore, setSelectedBox, pendingLockerLink, lockerLinkApplied]);
   const importItems = async (rows: InventoryImportItem[]) => {
     await hierarchy.ensureImportLocations(rows, selectedStore, crew?.owner ?? false);
     const result = await addStockItems(rows); await hierarchy.refresh(); return result;

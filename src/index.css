@@ -7,6 +7,14 @@
 
 /* YachtCount Design System - Navy & White Professional Theme */
 
+.locker-label { width: 100mm; max-width: calc(100vw - 20mm); margin: 15mm auto; padding: 8mm; text-align: center; border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); background: hsl(var(--card)); font-family: Arial, sans-serif; }
+.locker-label h1 { font-size: 22px; font-weight: 700; color: hsl(var(--primary)); margin-bottom: 3mm; }
+.locker-label h2 { font-size: 18px; font-weight: 600; margin-top: 6mm; }
+.locker-label h3 { font-size: 26px; font-weight: 700; margin-top: 2mm; }
+.locker-label svg { width: 72mm; height: 72mm; max-width: 100%; margin: 4mm auto; }
+.locker-label small { font-size: 11px; color: hsl(var(--muted-foreground)); }
+@media print { .locker-label { break-inside: avoid; print-color-adjust: exact; } }
+
 @layer base {
   :root {
     /* Core Navy Theme */

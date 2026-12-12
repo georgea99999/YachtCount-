@@ -1,4 +1,5 @@
 # Project rules
+- Encode stable store and locker IDs in printed QR links on the published origin; resolve only against the signed-in vessel hierarchy after login, so labels survive renames without granting access.
 - Keep mobile stock-row swipe actions in a dedicated wrapper using scroll-safe pointer gestures and existing edit/history/delete callbacks; open history and minimum-stock settings in the shared bottom sheet so desktop controls and server-enforced permissions remain intact.
 - Reuse the crew and vessel dialogs with menu-style triggers in the mobile profile popover; desktop icon triggers stay separate so permissions and management actions remain consistent.
 - Parse inventory CSV files with Papa Parse and validate all rows before saving through the existing inventory hook; this handles quoted fields without partial invalid imports.

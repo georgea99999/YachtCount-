@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Pencil, Plus, Check, X, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Check, X, Trash2, QrCode } from 'lucide-react';
+import { printLockerLabel } from '@/lib/lockerQr';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -16,7 +18,7 @@ export interface LocationHierarchy {
  renameLocationBox:(oldName:string,newName:string)=>Promise<boolean>;
 }
 type LocationType='store'|'locker'|'box';
-export default function StoreManagement({open,onOpenChange,stores,lockers,boxes,items=[],saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox}:{open:boolean;onOpenChange:(o:boolean)=>void;items?:StockItem[]} & LocationHierarchy) {
+export default function StoreManagement({open,onOpenChange,stores,lockers,boxes,items=[],vesselName='',saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox}:{open:boolean;onOpenChange:(o:boolean)=>void;items?:StockItem[];vesselName?:string} & LocationHierarchy) {
  const [store,setStore]=useState(''); const [locker,setLocker]=useState('');
  const activeStore=stores.some(s=>s.id===store)?store:stores[0]?.id??'';
  const activeLocker=lockers.some(l=>l.id===locker&&l.store_id===activeStore)?locker:'';
@@ -29,6 +31,7 @@ export default function StoreManagement({open,onOpenChange,stores,lockers,boxes,
  const row=(type:LocationType,id:string,name:string)=>{
   const allowed=canDeleteLocation(type,id,stores,lockers,boxes,items);
   return <div className="flex min-w-0 items-center gap-1 py-2">
+   {type==='locker'&&<Button size="icon" variant="ghost" title={`Print QR label for ${name}`} aria-label={`Print QR label for ${name}`} onClick={()=>{const l=lockers.find(x=>x.id===id);const s=stores.find(x=>x.id===l?.store_id);if(s&&l)void printLockerLabel(s,l,vesselName).catch(e=>toast.error(e.message));}}><QrCode className="h-4 w-4"/></Button>}
    {editing?.type===type&&editing.id===id?<form className="flex min-w-0 flex-1 gap-1" onSubmit={e=>{e.preventDefault();rename();}}><Input autoFocus aria-label={`New ${type} name`} value={editing.name} onChange={e=>setEditing({...editing,name:e.target.value})}/><Button size="icon" variant="ghost" aria-label="Save location name" title="Save name" disabled={busy||!editing.name.trim()}><Check className="h-4 w-4"/></Button><Button type="button" size="icon" variant="ghost" aria-label="Cancel rename" title="Cancel" onClick={()=>setEditing(null)}><X className="h-4 w-4"/></Button></form>:<><span className="min-w-0 flex-1 break-words font-medium">{name}</span><Button size="icon" variant="ghost" disabled={busy} title={`Rename ${type}`} aria-label={`Rename ${type} ${name}`} onClick={()=>setEditing({type,id,name})}><Pencil className="h-4 w-4"/></Button></>}
    <Button variant="ghost" size="icon" className="text-destructive" disabled={busy||!allowed} title={allowed?`Delete ${type}`:type==='box'?'Move or delete its items first':type==='store'&&stores.length===1?'Keep at least one store':`Empty this ${type} first`} aria-label={`Delete ${type} ${name}`} onClick={()=>setDeleting({type,id,name})}><Trash2 className="h-4 w-4"/></Button>
   </div>;

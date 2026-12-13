@@ -8,11 +8,17 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import { useAuth } from "./hooks/useAuth";
+import { useState } from "react";
+import PublicLockerView from "./pages/PublicLockerView";
+import { Button } from "@/components/ui/button";
 
 const queryClient = new QueryClient();
 
 const AppContent = () => {
   const { session, loading, login, logout } = useAuth();
+  const [showCrewLogin, setShowCrewLogin] = useState(false);
+  const [lockerParams] = useState(() => new URLSearchParams(window.location.search));
+  const hasLockerLink = lockerParams.has('store') || lockerParams.has('locker');
 
   if (loading) {
     return (
@@ -23,6 +29,8 @@ const AppContent = () => {
   }
 
   if (!session) {
+    if (hasLockerLink && !showCrewLogin) return <PublicLockerView storeId={lockerParams.get('store')} lockerId={lockerParams.get('locker')} onSignIn={() => setShowCrewLogin(true)} />;
+    if (hasLockerLink) return <div><div className="absolute left-4 top-4 z-20"><Button variant="secondary" onClick={() => setShowCrewLogin(false)}>Back to locker</Button></div><Login onLogin={login} /></div>;
     return <Login onLogin={login} />;
   }
 

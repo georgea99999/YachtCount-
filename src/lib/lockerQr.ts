@@ -16,7 +16,7 @@ export function resolveLockerLink(params: URLSearchParams, stores: InventoryStor
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c] ?? c));
 export async function lockerLabelHtml(store: InventoryStore, locker: InventoryLocker, vesselName: string) {
   const qr = await QRCode.toString(lockerLink(store.id, locker.id), { type: 'svg', errorCorrectionLevel: 'M', margin: 4 });
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(store.name)} - ${esc(locker.name)} QR label</title></head><body><article class="locker-label"><h1>YachtCount</h1><p>${esc(vesselName)}</p><h2>${esc(store.name)}</h2><h3>${esc(locker.name)}</h3>${qr}<p>Scan to view inventory</p><small>Crew sign-in required</small></article></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(store.name)} - ${esc(locker.name)} QR label</title></head><body><article class="locker-label"><h1>YachtCount</h1><p>${esc(vesselName)}</p><h2>${esc(store.name)}</h2><h3>${esc(locker.name)}</h3>${qr}<p>Scan for live locker inventory</p><small>Crew sign-in required to edit</small></article></body></html>`;
 }
 
 export async function printLockerLabel(store: InventoryStore, locker: InventoryLocker, vesselName: string) {

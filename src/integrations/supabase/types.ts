@@ -659,6 +659,10 @@ export type Database = {
           finished_at: string
         }[]
       }
+      public_locker_inventory: {
+        Args: { p_locker_id: string; p_store_id: string }
+        Returns: Json
+      }
       rename_inventory_box: {
         Args: { new_name: string; old_name: string }
         Returns: undefined

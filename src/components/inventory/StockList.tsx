@@ -5,7 +5,7 @@ import { StockEdit, stockMatchesSearch, stockProductLabel } from '@/lib/stockPro
 import { isLowStock } from '@/lib/lowStock';
 import { buildInventoryReportHtml } from '@/lib/inventoryReport';
 import { useState, useMemo } from 'react';
-import { ArrowUpDown, Download, FileSpreadsheet, Package, Layers, BellRing, AlertTriangle, ClipboardCheck, Upload } from 'lucide-react';
+import { ArrowUpDown, Download, FileSpreadsheet, Package, Layers, BellRing, AlertTriangle, ClipboardCheck, Upload, Settings2 } from 'lucide-react';
 import StockTakeMode from './StockTakeMode';
 import { StockItem, DeckOrderItem, UsageEntry } from '@/types/inventory';
 import { InventoryImportItem } from '@/lib/inventoryImport';
@@ -26,7 +26,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Card, CardContent } from '@/components/ui/card';
 import StockItemRow from './StockItem';
 import SendToDeckOrderDialog from './SendToDeckOrderDialog';
 
@@ -197,78 +196,34 @@ const StockList = ({
   return (
     <div className="flex flex-col h-full w-full">
       {/* Page title */}
-      <div className="px-4 pt-5 pb-1 hidden md:flex items-end justify-between">
+      <div className="px-4 pt-3 pb-1 hidden md:flex items-center justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Inventory</p>
-          <h1 className="text-2xl font-bold text-foreground">Stock Take</h1>
+          <h1 className="text-xl font-bold text-foreground">Stock Take</h1>
         </div>
         <p className="text-xs text-muted-foreground">
           {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
       </div>
 
-      {hierarchy && <div className="px-4 pt-3 flex flex-wrap items-center gap-2">
-        <div className="flex-1 min-w-[180px]"><Select value={selectedStore} onValueChange={v => onStoreChange?.(v)}><SelectTrigger aria-label="Inventory store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
-        {canManageStores && <Button variant="outline" size="sm" onClick={()=>setManageStoresOpen(true)}>Manage locations</Button>}
+      {hierarchy && <div className="px-4 pt-2 flex items-center gap-2">
+        <div className="min-w-0 flex-1"><Select value={selectedStore} onValueChange={v => onStoreChange?.(v)}><SelectTrigger aria-label="Inventory store" className="[&>span]:truncate"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
+        {hierarchy.lockers.some(l=>l.store_id===selectedStore) && <div className="min-w-0 flex-1"><Select value={selectedLocker||'all-lockers'} onValueChange={v=>onLockerChange?.(v==='all-lockers'?'':v)}><SelectTrigger aria-label="Inventory locker" className="[&>span]:truncate"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{hierarchy.lockers.filter(l=>l.store_id===selectedStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>}
+        {canManageStores && <Button variant="outline" size="icon" className="shrink-0" aria-label="Manage locations" title="Manage locations" onClick={()=>setManageStoresOpen(true)}><Settings2 className="h-4 w-4" /></Button>}
       </div>}
-      {hierarchy && hierarchy.lockers.some(l=>l.store_id===selectedStore) && <div className="px-4 pt-2"><Select value={selectedLocker||'all-lockers'} onValueChange={v=>onLockerChange?.(v==='all-lockers'?'':v)}><SelectTrigger aria-label="Inventory locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{hierarchy.lockers.filter(l=>l.store_id===selectedStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>}
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 pb-2">
+      {/* Compact metrics retain the existing alert filters. */}
+      <div className="mx-4 my-2 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card">
         {stats.map(({ label, value, icon: Icon, alert, warn }) => {
           const isOos = label === 'Out of stock';
           const isLow = label === 'Min stock alert';
-          const clickable = isOos || isLow;
           const active = (isOos && outOfStockOnly) || (isLow && lowStockOnly);
-          const toggle = () => {
+          const content = <><span className="flex items-center justify-center gap-1.5"><Icon className="hidden h-3.5 w-3.5 sm:block" /><span className="text-sm font-semibold tabular-nums">{value}</span></span><span className="text-[10px] leading-tight sm:text-xs">{isLow ? 'Min stock' : label}</span></>;
+          const className = `flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 sm:flex-row sm:gap-2 sm:py-2 ${active ? (isLow ? 'bg-warning/15 ring-1 ring-inset ring-warning' : 'bg-destructive/10 ring-1 ring-inset ring-destructive') : ''} ${alert ? 'text-destructive' : warn || isLow ? 'text-warning' : 'text-muted-foreground'}`;
+          return isOos || isLow ? <button key={label} type="button" aria-label={`${label}: ${value}`} aria-pressed={active} title={active ? 'Show all items' : isOos ? 'Show only out of stock items' : 'Show items at or below their minimum stock'} className={`${className} transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`} onClick={() => {
             if (isOos) { setLowStockOnly(false); setOutOfStockOnly(v => !v); }
             if (isLow) { setOutOfStockOnly(false); setLowStockOnly(v => !v); }
-          };
-          const bar = alert ? 'bg-destructive' : warn ? 'bg-warning' : isLow ? 'bg-warning/50' : 'bg-accent';
-          return (
-          <Card
-            key={label}
-            role={clickable ? 'button' : undefined}
-            tabIndex={clickable ? 0 : undefined}
-            aria-pressed={clickable ? active : undefined}
-            title={isOos ? (active ? 'Show all items' : 'Show only out of stock items') : isLow ? (active ? 'Show all items' : 'Show items at or below their minimum stock') : undefined}
-            onClick={clickable ? toggle : undefined}
-            onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } : undefined}
-            className={`relative overflow-hidden border-border shadow-sm ${clickable ? 'cursor-pointer transition-shadow hover:shadow-md' : ''} ${active ? (isLow ? 'ring-2 ring-warning' : 'ring-2 ring-destructive') : ''}`}
-          >
-            <div className={`absolute inset-y-0 left-0 w-1 ${bar}`} />
-            <CardContent className="p-4 pl-5 flex items-center justify-between gap-2">
-              <div>
-                <p className={`text-2xl font-bold leading-none ${alert ? 'text-destructive' : warn ? 'text-warning' : 'text-foreground'}`}>{value}</p>
-                <p className="mt-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-              </div>
-              <div className={`rounded-full p-2 ${alert ? 'bg-destructive/10 text-destructive' : isLow ? 'bg-warning/15 text-warning' : 'bg-secondary text-primary dark:text-primary-foreground'}`}>
-                <Icon className="h-4 w-4" />
-              </div>
-            </CardContent>
-          </Card>
-          );
+          }}>{content}</button> : <div key={label} className={className}>{content}</div>;
         })}
       </div>
-
-      {/* Box chips */}
-      {allBoxNames.length > 12 ? <div className="px-4 py-2"><BoxPicker label="Select box" value={activeBox || 'All boxes'} options={['All boxes',...allBoxNames]} onChange={v=>{setOutOfStockOnly(false);setLowStockOnly(false);onBoxChange(v==='All boxes'?'all':v);}} /></div> : allBoxNames.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
-          {['', ...allBoxNames].map(box => {
-            const isActive = !outOfStockOnly && !lowStockOnly && activeBox === box;
-            const count = box ? allItems.filter(i => i.box === box).length : allItems.length;
-            return (
-              <button
-                key={box || 'all'}
-                type="button"
-                onClick={() => { setOutOfStockOnly(false); setLowStockOnly(false); onBoxChange(box || 'all'); }}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${isActive ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted'}`}
-              >
-                {box || 'All boxes'}
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {outOfStockOnly && (
         <div className="mx-4 mb-1 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
@@ -285,7 +240,8 @@ const StockList = ({
       )}
 
       {/* Filters */}
-      <div className="flex items-center gap-2 px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
+        {allBoxNames.length > 0 && <div className="w-full min-w-0 md:w-auto md:flex-1"><BoxPicker label="Select box" value={activeBox || 'All boxes'} options={['All boxes',...allBoxNames]} onChange={v=>{setOutOfStockOnly(false);setLowStockOnly(false);onBoxChange(v==='All boxes'?'all':v);}} /></div>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="gap-1">
@@ -314,7 +270,7 @@ const StockList = ({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="flex-1" />
+        <div className="flex-1 md:hidden" />
         <Button size="sm" className="gap-1" onClick={() => setStockTakeOpen(true)} title="Start a guided stock take">
           <ClipboardCheck className="h-4 w-4" /><span>Start Count</span>
         </Button>

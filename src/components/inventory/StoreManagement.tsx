@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pencil, Plus, Check, X, Trash2, QrCode } from 'lucide-react';
-import { printLockerLabel } from '@/lib/lockerQr';
+import { Pencil, Plus, Check, X, Trash2, QrCode, Printer } from 'lucide-react';
+import { printLockerLabel, printLockerLabels } from '@/lib/lockerQr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,9 @@ export default function StoreManagement({open,onOpenChange,stores,lockers,boxes,
  const [editing,setEditing]=useState<{type:LocationType;id:string;name:string}|null>(null);
  const [deleting,setDeleting]=useState<{type:LocationType;id:string;name:string}|null>(null);
  const [busy,setBusy]=useState(false);const [search,setSearch]=useState('');
+ const [printing,setPrinting]=useState(false);
+ const storeLockers=lockers.filter(l=>l.store_id===activeStore);
+ const printAll=async()=>{const selected=stores.find(s=>s.id===activeStore);if(!selected||printing)return;setPrinting(true);try{await printLockerLabels(selected,storeLockers,vesselName);}catch(e){toast.error(e instanceof Error?e.message:'Unable to print locker labels.');}finally{setPrinting(false);}};
  const run=async(fn:()=>Promise<boolean>,done:()=>void)=>{if(busy)return;setBusy(true);try{if(await fn())done();}finally{setBusy(false);}};
  const rename=()=>{if(!editing)return;void run(()=>editing.type==='store'?saveStore(editing.name,editing.id):editing.type==='locker'?saveLocker(editing.name,activeStore,editing.id):renameLocationBox(editing.id,editing.name),()=>setEditing(null));};
  const row=(type:LocationType,id:string,name:string)=>{
@@ -38,7 +41,7 @@ export default function StoreManagement({open,onOpenChange,stores,lockers,boxes,
  };
  return <><Dialog open={open} onOpenChange={o=>{if(!busy)onOpenChange(o);}}><DialogContent className="w-[calc(100vw-2rem)] md:max-w-[900px] max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Manage locations</DialogTitle></DialogHeader>
  <section className="space-y-2"><h3 className="font-semibold">Stores</h3><form className="flex gap-2" onSubmit={e=>{e.preventDefault();void run(()=>saveStore(storeName),()=>setStoreName(''));}}><Input aria-label="Store name" placeholder="Store name" value={storeName} onChange={e=>setStoreName(e.target.value)}/><Button disabled={busy||!storeName.trim()}><Plus className="mr-1 h-4 w-4"/>Add store</Button></form><div className="divide-y divide-border">{stores.map(s=><div key={s.id}>{row('store',s.id,s.name)}</div>)}</div></section>
- <section className="space-y-2 border-t border-border pt-3"><h3 className="font-semibold">Lockers</h3><Select value={activeStore} onValueChange={v=>{setStore(v);setLocker('');setEditing(null);}}><SelectTrigger aria-label="Manage location store"><SelectValue placeholder="Choose store"/></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
+ <section className="space-y-2 border-t border-border pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Lockers</h3><Button type="button" variant="outline" size="sm" disabled={printing||!storeLockers.length} onClick={()=>void printAll()} title="Print a QR label for every locker in the selected store"><Printer className="mr-2 h-4 w-4"/>{printing?'Preparing labels…':'Print all labels'}</Button></div><Select value={activeStore} onValueChange={v=>{setStore(v);setLocker('');setEditing(null);}}><SelectTrigger aria-label="Manage location store"><SelectValue placeholder="Choose store"/></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>
  <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void run(()=>saveLocker(lockerName,activeStore),()=>setLockerName(''));}}><Input aria-label="Locker name" placeholder="Locker name" value={lockerName} onChange={e=>setLockerName(e.target.value)}/><Button disabled={busy||!activeStore||!lockerName.trim()}><Plus className="mr-1 h-4 w-4"/>Add locker</Button></form><div className="divide-y divide-border">{lockers.filter(l=>l.store_id===activeStore).map(l=><div key={l.id}>{row('locker',l.id,l.name)}</div>)}</div></section>
  <section className="space-y-2 border-t border-border pt-3"><h3 className="font-semibold">Boxes</h3><Select value={activeLocker} onValueChange={setLocker}><SelectTrigger aria-label="Manage location locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===activeStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
  <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void run(()=>createBox(boxName,activeStore,activeLocker),()=>setBoxName(''));}}><Input aria-label="Box name" placeholder="Box name" value={boxName} onChange={e=>setBoxName(e.target.value)}/><Button disabled={busy||!activeLocker||!boxName.trim()}><Plus className="mr-1 h-4 w-4"/>Add box</Button></form>

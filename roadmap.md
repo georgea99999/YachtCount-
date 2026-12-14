@@ -1,3 +1,4 @@
+- [x] Add store-level batch locker QR printing; real controls verified with isolated browser sample data on desktop/phone, selected-store and empty-store cases checked; nine labels produce three A4 pages (4/4/1); 136 tests pass. Signed-in live-vessel flow not checked because automatic sign-in was unavailable.
 - [x] Add instant read-only locker QR viewing with sign-in to edit; real Locker A opened anonymously on desktop and phone with 107 products, search/refresh/back-to-locker and retained login link verified; mismatched IDs/private reads/anonymous writes rejected; 133 tests passed. Publish required for printed QR scans.
 - [x] Add printable trial QR label for Bosun Store · Locker A; decoded printed QR, verified signed-in desktop/phone landing and print button with isolated crew; published app needs updating before physical trial.
 - [ ] Verify and fix count loss when switching stock-take locations; preserve all counted lines in saved history.

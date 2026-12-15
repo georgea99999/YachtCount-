@@ -1,6 +1,6 @@
 import StoreManagement, { LocationHierarchy } from './StoreManagement';
 import BoxPicker from './BoxPicker';
-import { InventoryBox, InventoryStore } from '@/lib/inventoryStores';
+import { InventoryBox, InventoryStore, orderedBoxNames } from '@/lib/inventoryStores';
 import { StockEdit, stockMatchesSearch, stockProductLabel } from '@/lib/stockProduct';
 import { isLowStock } from '@/lib/lowStock';
 import { buildInventoryReportHtml } from '@/lib/inventoryReport';
@@ -173,15 +173,15 @@ const StockList = ({
   }, [allItems, hierarchy?.boxes, selectedStore, selectedLocker, editingItems]);
 
   // Box chips and the item edit dropdown list alphabetically
-  const allBoxNames = useMemo(() => sortBoxNames(boxNamesInDataOrder), [boxNamesInDataOrder]);
+  const allBoxNames = useMemo(() => orderedBoxNames(boxNamesInDataOrder, hierarchy?.boxes ?? [], hierarchy?.lockers ?? []), [boxNamesInDataOrder, hierarchy?.boxes, hierarchy?.lockers]);
 
   // Box sections list alphabetically
   const sortedBoxEntries = useMemo(() => {
     const byBox = new Map(Object.entries(groupedItems));
-    return sortBoxNames(boxNamesInDataOrder)
+    return orderedBoxNames(boxNamesInDataOrder, hierarchy?.boxes ?? [], hierarchy?.lockers ?? [])
       .filter(box => byBox.has(box))
       .flatMap(box => { const entries=byBox.get(box); return entries ? [[box,entries] as [string,StockItem[]]] : []; });
-  }, [groupedItems, boxNamesInDataOrder]);
+  }, [groupedItems, boxNamesInDataOrder, hierarchy?.boxes, hierarchy?.lockers]);
 
   const outOfStock = allItems.filter(i => i.quantity <= 0).length;
   const lowStock = allItems.filter(isLowStock).length;
@@ -343,7 +343,7 @@ const StockList = ({
               />
             ))
           ) : (
-            sortedBoxEntries.sort(([a],[b])=>{const an=hierarchy?.lockers.find(l=>l.id===hierarchy.boxes.find(x=>x.name===a)?.locker_id)?.name??'';const bn=hierarchy?.lockers.find(l=>l.id===hierarchy.boxes.find(x=>x.name===b)?.locker_id)?.name??'';return an.localeCompare(bn,'en',{numeric:true})||a.localeCompare(b,'en',{numeric:true});}).map(([box, boxItems],index,entries) => (
+            sortedBoxEntries.map(([box, boxItems],index,entries) => (
               <div key={box} className="mt-4 first:mt-0">
                 {hierarchy && (index===0||hierarchy.boxes.find(b=>b.name===entries[index-1][0])?.locker_id!==hierarchy.boxes.find(b=>b.name===box)?.locker_id) && <h2 className="border-b border-border px-3 py-3 font-semibold text-primary">{hierarchy.lockers.find(l=>l.id===hierarchy.boxes.find(b=>b.name===box)?.locker_id)?.name}</h2>}
                 <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-border bg-secondary px-3 py-2.5">

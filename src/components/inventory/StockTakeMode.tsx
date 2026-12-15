@@ -1,4 +1,4 @@
-import { InventoryBox, InventoryStore, InventoryLocker, itemsInStore } from '@/lib/inventoryStores';
+import { InventoryBox, InventoryStore, InventoryLocker, itemsInStore, orderedBoxNames } from '@/lib/inventoryStores';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ProductName from './ProductName';
 import { stockProductLabel } from '@/lib/stockProduct';
@@ -56,7 +56,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const boxes = useMemo(() => sortBoxNames(Array.from(new Set(items.map(i => i.box)))).sort((a,b)=>lockerName(a).localeCompare(lockerName(b),'en',{numeric:true})||a.localeCompare(b,'en',{numeric:true})), [items]);
+  const boxes = useMemo(() => orderedBoxNames(Array.from(new Set(items.map(i => i.box))), storeBoxes, lockers), [items, storeBoxes, lockers]);
   const box = boxes[boxIndex];
   const boxItems = useMemo(() => sortInventoryItems(items.filter(i => i.box === box)), [items, box]);
   const total = items.length;

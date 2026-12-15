@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { InventoryLocker, InventoryStore } from './inventoryStores';
+import { InventoryLocker, InventoryStore, sortLocations } from './inventoryStores';
 
 export const lockerLink = (storeId: string, lockerId: string) => {
   const url = new URL('https://yachtcount.lovable.app/');
@@ -32,8 +32,7 @@ export async function printLockerLabel(store: InventoryStore, locker: InventoryL
 }
 
 export function lockersForLabelSheet(store: InventoryStore, lockers: InventoryLocker[]) {
-  return lockers.filter(locker => locker.store_id === store.id)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  return sortLocations(lockers.filter(locker => locker.store_id === store.id));
 }
 
 export async function lockerLabelSheetHtml(store: InventoryStore, lockers: InventoryLocker[], vesselName: string) {

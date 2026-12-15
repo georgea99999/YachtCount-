@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { InventoryBox, InventoryStore, InventoryLocker } from '@/lib/inventoryStores';
+import { InventoryBox, InventoryStore, InventoryLocker, sortLocations } from '@/lib/inventoryStores';
 import { toast } from 'sonner';
 import { InventoryImportItem } from '@/lib/inventoryImport';
 import { planImportLocations } from '@/lib/inventoryLocationImport';
@@ -12,7 +12,7 @@ export function useInventoryStores(vesselId?: string) {
     if (!vesselId) { setStores([]); setBoxes([]); setLockers([]); return; }
     const { data, error } = await supabase.from('inventory_stores').select('id,name,sort_order').order('sort_order').order('name');
     if (error) { toast.error('Could not load stores'); return; }
-    setStores(data ?? []);
+    setStores(sortLocations(data ?? []));
     const allLockers: InventoryLocker[] = [];
     for (let offset=0; ; offset+=1000) {
       const result = await supabase.from('inventory_lockers').select('id,name,store_id,sort_order').order('id').range(offset,offset+999);
@@ -20,15 +20,15 @@ export function useInventoryStores(vesselId?: string) {
       allLockers.push(...(result.data ?? []));
       if ((result.data?.length ?? 0)<1000) break;
     }
-    setLockers(allLockers.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true})));
+    setLockers(sortLocations(allLockers));
     const all: InventoryBox[] = [];
     for (let offset=0; ; offset+=1000) {
-      const result = await supabase.from('custom_boxes').select('name,store_id,locker_id').order('id').range(offset,offset+999);
+      const result = await supabase.from('custom_boxes').select('name,store_id,locker_id,sort_order').order('id').range(offset,offset+999);
       if (result.error) { toast.error('Could not load boxes'); return; }
       all.push(...(result.data ?? []));
       if ((result.data?.length ?? 0)<1000) break;
     }
-    setBoxes(all);
+    setBoxes(sortLocations(all));
   },[vesselId]);
   useEffect(() => { void refresh(); },[refresh]);
   // Refresh shared hierarchy on focus and periodically without accumulating subscriptions.
@@ -78,6 +78,11 @@ export function useInventoryStores(vesselId?: string) {
     if(error) { toast.error(error.message); return false; }
     await refresh(); return true;
   };
+  const reorderLocation = async (type:'store'|'locker'|'box',id:string,order:string[]) => {
+    const {error}=await supabase.rpc('save_inventory_location_order',{p_type:type,p_id:id,p_order:order});
+    if(error) { toast.error(error.message); return false; }
+    await refresh(); return true;
+  };
   const ensureImportLocations = async (rows: InventoryImportItem[], selectedStore: string, canCreate: boolean) => {
     const plan = planImportLocations(rows, stores, lockers, boxes, selectedStore);
     if ((plan.stores.length || plan.lockers.length || plan.boxes.length) && !canCreate) {
@@ -103,5 +108,5 @@ export function useInventoryStores(vesselId?: string) {
       await refresh();
     }
   };
-  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox,ensureImportLocations };
+  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox,reorderLocation,ensureImportLocations };
 }

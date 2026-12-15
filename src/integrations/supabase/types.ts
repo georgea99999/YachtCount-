@@ -68,6 +68,7 @@ export type Database = {
           id: string
           locker_id: string | null
           name: string
+          sort_order: number
           store_id: string | null
           user_id: string | null
           vessel_id: string | null
@@ -78,6 +79,7 @@ export type Database = {
           id?: string
           locker_id?: string | null
           name: string
+          sort_order?: number
           store_id?: string | null
           user_id?: string | null
           vessel_id?: string | null
@@ -87,6 +89,7 @@ export type Database = {
           id?: string
           locker_id?: string | null
           name?: string
+          sort_order?: number
           store_id?: string | null
           user_id?: string | null
           vessel_id?: string | null
@@ -667,9 +670,17 @@ export type Database = {
         Args: { new_name: string; old_name: string }
         Returns: undefined
       }
+      reorder_inventory_location: {
+        Args: { p_id: string; p_position: number; p_type: string }
+        Returns: boolean
+      }
       reset_vessel_password: {
         Args: { new_password: string; vid: string }
         Returns: undefined
+      }
+      save_inventory_location_order: {
+        Args: { p_id: string; p_order: string[]; p_type: string }
+        Returns: boolean
       }
       setup_vessel: {
         Args: {

@@ -189,7 +189,7 @@ const StockList = ({
     { label: 'Items', value: totalItems, icon: Package },
     { label: 'Units', value: totalQuantity, icon: Layers },
     { label: 'Min stock alert', value: lowStock, icon: BellRing, warn: lowStock > 0 },
-    { label: 'Out of stock', value: outOfStock, icon: AlertTriangle, alert: outOfStock > 0 },
+    { label: 'Out of stock', value: outOfStock, icon: AlertTriangle, alert: true },
   ];
   const activeBox = selectedBox && selectedBox !== 'all' ? selectedBox : '';
 

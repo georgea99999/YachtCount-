@@ -28,3 +28,5 @@
 - Plan and validate the full CSV hierarchy with planImportLocations/resolveImportLocations before any writes; create only explicitly named missing locations in dependency-ordered batches under existing server permissions, so conflicts cannot partially import invalid rows.
 - Page inventory reads in stable ID order and use searchable box pickers for large hierarchies so lists are not truncated at the Data API row limit.
 - Stock Take is always scoped to one real store (no All stores/Unassigned views), except product search, which spans all stores and labels each result with store · box; the last store is remembered per device, defaulting to the first store.
+
+- Compact Stock Take controls using existing filter callbacks; layout changes must preserve inventory scope.

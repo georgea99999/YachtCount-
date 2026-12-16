@@ -196,7 +196,7 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
             {statusLoading ? <p className="p-4 text-sm text-muted-foreground">Loading locker status…</p>
               : statusError ? <div className="p-4 space-y-2"><p className="text-sm text-destructive">Could not load locker status.</p><Button variant="outline" size="sm" onClick={loadLockerStatus}>Try again</Button></div>
               : lockerStatus.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No boxes added yet.</p>
-              : lockerStatus.filter(status=>storeBoxes.some(b=>b.name===status.box && b.store_id===countStore&&(!countLocker||b.locker_id===countLocker))).sort((a,b)=>{const aStore=storeBoxes.find(x=>x.name===a.box)?.store_id;const bStore=storeBoxes.find(x=>x.name===b.box)?.store_id;return (stores.find(s=>s.id===aStore)?.name ?? '').localeCompare(stores.find(s=>s.id===bStore)?.name ?? '') || a.box.localeCompare(b.box,undefined,{numeric:true});}).map(status => {
+              : lockerStatus.filter(status=>storeBoxes.some(b=>b.name===status.box && b.store_id===countStore&&(!countLocker||b.locker_id===countLocker))).sort((a,b)=>orderedBoxNames([a.box,b.box],storeBoxes,lockers).indexOf(a.box)-orderedBoxNames([a.box,b.box],storeBoxes,lockers).indexOf(b.box)).map(status => {
                 const index = boxes.indexOf(status.box);
                 return <div key={status.box} className="flex flex-wrap items-center gap-3 p-3">
                   <div className="flex-1 min-w-[150px]">

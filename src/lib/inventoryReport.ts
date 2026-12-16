@@ -1,7 +1,7 @@
 import { StockItem } from '@/types/inventory';
 import { sortInventoryItems, sortBoxNames } from '@/lib/inventorySort';
 import { isLowStock } from '@/lib/lowStock';
-import { InventoryLocker, InventoryBox } from '@/lib/inventoryStores';
+import { InventoryLocker, InventoryBox, orderedBoxNames } from '@/lib/inventoryStores';
 
 const esc = (s: string | number) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 
@@ -13,7 +13,7 @@ export function buildInventoryReportHtml(items: StockItem[], storeName = '', ves
   const low = items.filter(i => i.quantity > 0 && isLowStock(i)).length;
   const out = items.filter(i => i.quantity === 0).length;
   const lockerName=(box:string)=>lockers.find(l=>l.id===boxes.find(b=>b.name===box)?.locker_id)?.name??'';
-  const ordered=sortBoxNames(Object.keys(groups)).sort((a,b)=>lockerName(a).localeCompare(lockerName(b),'en',{numeric:true})||a.localeCompare(b,'en',{numeric:true}));
+  const ordered=orderedBoxNames(Object.keys(groups), boxes, lockers);
   const body = ordered.map((box,index) => {
     const list = sortInventoryItems(groups[box]);
     const rows = list.map(i => {

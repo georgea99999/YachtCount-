@@ -23,6 +23,9 @@ export function itemsInStore(items: StockItem[], boxes: InventoryBox[], store: s
 export function sortLocations<T extends { name: string; sort_order?: number }>(locations: T[]): T[] {
   return [...locations].sort((a,b)=>(a.sort_order ?? 0)-(b.sort_order ?? 0) || a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
 }
+export function alphabetizeLocations<T extends { name: string }>(locations: T[]): T[] {
+  return [...locations].sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
+}
 export function moveLocation(ids: string[], id: string, position: number): string[] {
   if (!ids.includes(id) || !Number.isInteger(position) || position < 1 || position > ids.length) throw new Error('Choose a valid position');
   const next=ids.filter(value=>value!==id); next.splice(position-1,0,id); return next;

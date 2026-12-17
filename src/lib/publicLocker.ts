@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sortLocations } from './inventoryStores';
 import { supabase } from '@/integrations/supabase/client';
 
 const itemSchema = z.object({
@@ -15,5 +16,7 @@ export async function loadPublicLocker(storeId: string | null, lockerId: string 
   if (!z.string().uuid().safeParse(storeId).success || !z.string().uuid().safeParse(lockerId).success || !storeId || !lockerId) return null;
   const { data, error } = await supabase.rpc('public_locker_inventory', { p_store_id: storeId, p_locker_id: lockerId });
   if (error) throw new Error('Unable to load this locker. Please try again.');
-  return data === null ? null : lockerSchema.parse(data);
+  if (data === null) return null;
+  const result = lockerSchema.parse(data);
+  return { ...result, boxes: sortLocations(result.boxes.map(box => ({ ...box, name: box.name! }))) };
 }

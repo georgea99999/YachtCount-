@@ -29,4 +29,4 @@
 - Page inventory reads in stable ID order and use searchable box pickers for large hierarchies so lists are not truncated at the Data API row limit.
 - Stock Take is always scoped to one real store (no All stores/Unassigned views), except product search, which spans all stores and labels each result with store · box; the last store is remembered per device, defaulting to the first store.
 
-- Use inventoryStores ordering helpers and atomic owner-checked RPC for location order; keep product sorts independent.
+- Use shared natural A–Z location helpers regardless of legacy saved positions; keep product sorts independent.

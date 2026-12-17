@@ -38,10 +38,10 @@ export function useInventoryStores(vesselId?: string) {
     const timer=window.setInterval(update,30000);
     return () => { window.removeEventListener('focus',update); window.clearInterval(timer); };
   },[refresh]);
-  const saveStore = async (name: string, id?: string, sortOrder?: number) => {
+  const saveStore = async (name: string, id?: string) => {
     const value = name.trim();
     if (!value) return false;
-    const result = id ? await supabase.from('inventory_stores').update({ name:value, ...(sortOrder !== undefined ? {sort_order:sortOrder}: {}) }).eq('id',id).select('id')
+    const result = id ? await supabase.from('inventory_stores').update({ name:value }).eq('id',id).select('id')
       : await supabase.from('inventory_stores').insert({ name:value,sort_order:stores.length });
     if (result.error) { toast.error(result.error.message); return false; }
     if (id && !result.data?.length) { toast.error('Only vessel Admins can edit stores'); return false; }
@@ -78,11 +78,6 @@ export function useInventoryStores(vesselId?: string) {
     if(error) { toast.error(error.message); return false; }
     await refresh(); return true;
   };
-  const reorderLocation = async (type:'store'|'locker'|'box',id:string,order:string[]) => {
-    const {error}=await supabase.rpc('save_inventory_location_order',{p_type:type,p_id:id,p_order:order});
-    if(error) { toast.error(error.message); return false; }
-    await refresh(); return true;
-  };
   const ensureImportLocations = async (rows: InventoryImportItem[], selectedStore: string, canCreate: boolean) => {
     const plan = planImportLocations(rows, stores, lockers, boxes, selectedStore);
     if ((plan.stores.length || plan.lockers.length || plan.boxes.length) && !canCreate) {
@@ -108,5 +103,5 @@ export function useInventoryStores(vesselId?: string) {
       await refresh();
     }
   };
-  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox,reorderLocation,ensureImportLocations };
+  return { stores,lockers,boxes,refresh,saveStore,saveLocker,assignBox,createBox,deleteLocation,renameLocationBox,ensureImportLocations };
 }

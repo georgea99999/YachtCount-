@@ -13,6 +13,10 @@ describe('public read-only locker access', () => {
     expect(await loadPublicLocker(store, locker)).toEqual(data);
     expect(rpc).toHaveBeenCalledExactlyOnceWith('public_locker_inventory', { p_store_id: store, p_locker_id: locker });
   });
+  it('sorts QR boxes naturally even when the server returns legacy positions', async () => {
+    rpc.mockResolvedValue({ data: { vessel_name: 'Yacht', store_name: 'Store', locker_name: 'Locker', boxes: ['A10','A2','A1'].map(name=>({id:name,name,items:[]})) }, error: null });
+    expect((await loadPublicLocker(store,locker))?.boxes.map(box=>box.name)).toEqual(['A1','A2','A10']);
+  });
   it('rejects invalid or missing QR IDs without requesting inventory', async () => {
     expect(await loadPublicLocker(store, null)).toBeNull();
     expect(await loadPublicLocker('invalid', locker)).toBeNull();

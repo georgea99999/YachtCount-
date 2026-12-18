@@ -188,8 +188,8 @@ export function useInventory(vesselId?: string) {
   }, [storageKey]);
 
   // Add stock item
-  const addStockItem = useCallback(async (name: string, quantity: number, box: string, details: StockDetails = {}) => {
-    if (!name.trim()) return;
+  const addStockItem = useCallback(async (name: string, quantity: number, box: string, details: StockDetails & { minQuantity?: number } = {}) => {
+    if (!name.trim()) return false;
 
     // Find the max sort_order for items in the same box
     const boxItems = stockItems.filter(i => i.box === box);
@@ -204,6 +204,7 @@ export function useInventory(vesselId?: string) {
         name: name.trim(),
         brand: details.brand?.trim() || null,
         size: details.size?.trim() || null,
+        min_quantity: details.minQuantity ?? null,
         quantity,
         box,
         sort_order: maxSortOrder,
@@ -214,7 +215,7 @@ export function useInventory(vesselId?: string) {
 
     if (error) {
       console.error('Error adding stock item:', error);
-      return;
+      return false;
     }
 
     if (data) {
@@ -232,6 +233,7 @@ export function useInventory(vesselId?: string) {
           name: data.name,
           brand: data.brand ?? undefined,
           size: data.size ?? undefined,
+          minQuantity: data.min_quantity ?? undefined,
           quantity: data.quantity,
           box: data.box,
         });
@@ -240,6 +242,7 @@ export function useInventory(vesselId?: string) {
       setDeletedItems([]);
       addNotification('added', name.trim(), `Added "${name.trim()}" (${quantity}) to ${box}`);
     }
+    return !!data;
   }, [stockItems, addNotification]);
 
   // Add multiple stock items at once (bulk entry)

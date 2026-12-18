@@ -1,6 +1,6 @@
 import BoxPicker from '@/components/inventory/BoxPicker';
 import { boxesInLocker, InventoryBox, InventoryStore, InventoryLocker } from '@/lib/inventoryStores';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StockDetails } from '@/lib/stockProduct';
 import { useState } from 'react';
 import { Plus, X, Table2, Trash2, Pencil, Check } from 'lucide-react';
@@ -26,7 +26,7 @@ import {
 import BulkAddDialog from '@/components/inventory/BulkAddDialog';
 
 interface FloatingAddButtonProps {
-  onAddItem: (name: string, quantity: number, box: string, details?: StockDetails) => void;
+  onAddItem: (name: string, quantity: number, box: string, details?: StockDetails & { minQuantity?: number }) => void | boolean | Promise<void | boolean>;
   onAddItems: (items: ({ name: string; quantity: number; box: string } & StockDetails)[]) => void;
   stores?: InventoryStore[];
   lockers?: InventoryLocker[];
@@ -58,6 +58,17 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
   const [brand, setBrand] = useState('');
   const [size, setSize] = useState('');
   const [newItemQty, setNewItemQty] = useState(1);
+  const [minQuantity, setMinQuantity] = useState('');
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (!saving && focusNext.current) {
+      focusNext.current = false;
+      nameInput.current?.focus();
+    }
+  }, [saving]);
   const [newItemBox, setNewItemBox] = useState('');
   const [showCreateBoxDialog, setShowCreateBoxDialog] = useState(false);
   const [newBoxName, setNewBoxName] = useState('');
@@ -96,13 +107,28 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
     setBoxToRename(null);
   };
 
-  const handleAddItem = () => {
-    if (newItemName.trim() && newItemBox && itemLocker) {
-      onAddItem(newItemName, newItemQty, newItemBox, { brand: brand.trim(), size: size.trim() });
+  const handleAddItem = async (addAnother = false) => {
+    if (saveInFlight.current || !newItemName.trim() || !newItemBox || !itemLocker) return;
+    saveInFlight.current = true;
+    setSaving(true);
+    try {
+      const saved = await onAddItem(newItemName.trim(), newItemQty, newItemBox, {
+        brand: brand.trim(), size: size.trim(),
+        minQuantity: minQuantity === '' ? undefined : Number(minQuantity),
+      });
+      if (saved === false) throw new Error('Save failed');
       setBrand(''); setSize('');
       setNewItemName('');
       setNewItemQty(1);
-      setShowForm(false);
+      setMinQuantity('');
+      toast.success(`Added "${newItemName.trim()}"`);
+      if (addAnother) focusNext.current = true;
+      else setShowForm(false);
+    } catch {
+      toast.error('Could not add this item. Your details are kept — please try again.');
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
   };
 
@@ -136,16 +162,23 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
         </Button>
       </div>
 
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={open => { if (!saveInFlight.current) setShowForm(open); }}>
         <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md md:max-w-[900px] max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Item</DialogTitle>
           </DialogHeader>
-          <form onSubmit={e => { e.preventDefault(); handleAddItem(); }} className="space-y-5">
+          <form onSubmit={e => { e.preventDefault(); void handleAddItem(); }} onKeyDown={e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              if (e.currentTarget.reportValidity()) void handleAddItem(true);
+            }
+          }} className="space-y-5">
+            <fieldset disabled={saving} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="new-stock-name">Product name</Label>
               <Input
                 id="new-stock-name"
+                ref={nameInput}
                 type="text"
                 placeholder="Item name..."
                 value={newItemName}
@@ -159,7 +192,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
             </div>
             <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Store / Section</Label><Select value={itemStore} onValueChange={v=>{setItemStore(v);setItemLocker('');setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>{onCreateStore && <Button type="button" variant="outline" size="icon" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
             <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Locker</Label><Select value={itemLocker} onValueChange={v=>{setItemLocker(v);setNewItemBox('');}}><SelectTrigger aria-label="New item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===itemStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>{onCreateLocker&&<Button type="button" variant="outline" size="icon" disabled={!itemStore} title="Create locker" aria-label="Create locker" onClick={()=>setCreateLockerOpen(true)}><Plus className="h-4 w-4"/></Button>}</div>
-            <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="new-stock-quantity">Quantity</Label>
                 <Input
@@ -170,12 +203,16 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
                   min={1}
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-stock-minimum">Min stock alert</Label>
+                <Input id="new-stock-minimum" type="number" min={0} step={1} placeholder="Optional" value={minQuantity} onChange={e => setMinQuantity(e.target.value)} />
+              </div>
+            </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="new-stock-box">Box / location</Label>
                 <BoxPicker value={newItemBox} options={boxesInLocker(storeBoxes,itemStore,itemLocker)} onChange={setNewItemBox} />
                 <Button type="button" size="sm" variant="ghost" disabled={!itemLocker} onClick={()=>setShowCreateBoxDialog(true)}><Plus className="h-4 w-4 mr-1" />Create box</Button>
               </div>
-            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               {canDeleteBoxes && (
                 <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowManageBoxes(true)}>
@@ -193,9 +230,14 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
                 Bulk entry sheet
               </Button>
             </div>
+            </fieldset>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button type="submit" disabled={!newItemName.trim() || !newItemBox || !itemLocker}>Add Item</Button>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button type="submit" variant="outline" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker} onClick={e => {
+                e.preventDefault();
+                if (e.currentTarget.form?.reportValidity()) void handleAddItem(true);
+              }}>Add &amp; add another</Button>
+              <Button type="submit" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker}>{saving ? 'Adding…' : 'Add Item'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

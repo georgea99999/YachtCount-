@@ -1,3 +1,4 @@
+- [ ] Compact Add New Item fields and footer; verify desktop, short tablet and phone layouts plus repeated-save regression tests.
 - [x] Add & add another retains location, resets details, refocuses name and preserves failed drafts; real form verified with sample locations at 1280px/390px. Cloud confirmation/minimum mapping covered by tests; signed-in live vessel save not checked because preview sign-in could not be restored.
 - [x] Simplify location lists to automatic natural A–Z, ignoring legacy positions; remove ordering controls. Real management window verified with sample locations at desktop/phone sizes; Stock Take/report/QR helpers and public QR ordering covered by 142 passing tests. Signed-in live vessel view not checked.
 - [x] Add one-tap natural Sort A–Z to each location section; manual controls, selected-parent scope and filtered sibling boxes verified with sample inventory on desktop/phone; all 145 tests pass. Signed-in live vessel saves not exercised.

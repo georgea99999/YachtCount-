@@ -163,7 +163,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
       </div>
 
       <Dialog open={showForm} onOpenChange={open => { if (!saveInFlight.current) setShowForm(open); }}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-md md:max-w-[900px] max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-md sm:p-6 md:max-w-[900px]">
           <DialogHeader>
             <DialogTitle>Add New Item</DialogTitle>
           </DialogHeader>
@@ -172,9 +172,9 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               e.preventDefault();
               if (e.currentTarget.reportValidity()) void handleAddItem(true);
             }
-          }} className="space-y-5">
-            <fieldset disabled={saving} className="space-y-5">
-            <div className="space-y-2">
+          }} className="flex min-h-0 flex-col gap-3">
+            <fieldset disabled={saving} className="min-h-0 space-y-3 overflow-y-auto pr-1">
+            <div className="space-y-1">
               <Label htmlFor="new-stock-name">Product name</Label>
               <Input
                 id="new-stock-name"
@@ -187,14 +187,29 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2"><Label htmlFor="new-stock-brand">Brand</Label><Input id="new-stock-brand" placeholder="Optional" value={brand} onChange={e => setBrand(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="new-stock-size">Size / Unit</Label><Input id="new-stock-size" placeholder="e.g. 500ml" value={size} onChange={e => setSize(e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="new-stock-brand">Brand</Label><Input id="new-stock-brand" placeholder="Optional" value={brand} onChange={e => setBrand(e.target.value)} /></div>
+              <div className="space-y-1"><Label htmlFor="new-stock-size">Size / Unit</Label><Input id="new-stock-size" placeholder="e.g. 500ml" value={size} onChange={e => setSize(e.target.value)} /></div>
             </div>
-            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Store / Section</Label><Select value={itemStore} onValueChange={v=>{setItemStore(v);setItemLocker('');setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>{onCreateStore && <Button type="button" variant="outline" size="icon" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
-            <div className="flex items-end gap-2"><div className="flex-1 min-w-0 space-y-2"><Label>Locker</Label><Select value={itemLocker} onValueChange={v=>{setItemLocker(v);setNewItemBox('');}}><SelectTrigger aria-label="New item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===itemStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>{onCreateLocker&&<Button type="button" variant="outline" size="icon" disabled={!itemStore} title="Create locker" aria-label="Create locker" onClick={()=>setCreateLockerOpen(true)}><Plus className="h-4 w-4"/></Button>}</div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="new-stock-quantity">Quantity</Label>
+              <div className="min-w-0 space-y-1">
+                <div className="flex min-h-6 items-center justify-between gap-1"><Label>Store / Section</Label>{onCreateStore && <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Create store" title="Create store" onClick={()=>setCreateStoreOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
+                <Select value={itemStore} onValueChange={v=>{setItemStore(v);setItemLocker('');setNewItemBox('');}}><SelectTrigger aria-label="New item store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex min-h-6 items-center justify-between gap-1"><Label>Locker</Label>{onCreateLocker && <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0" disabled={!itemStore} aria-label="Create locker" title="Create locker" onClick={()=>setCreateLockerOpen(true)}><Plus className="h-4 w-4" /></Button>}</div>
+                <Select value={itemLocker} onValueChange={v=>{setItemLocker(v);setNewItemBox('');}}><SelectTrigger aria-label="New item locker"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent>{lockers.filter(l=>l.store_id===itemStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="col-span-2 min-w-0 space-y-1">
+                <div className="flex min-h-6 items-center justify-between gap-2">
+                  <Label>Box / location</Label>
+                  <Button type="button" size="sm" variant="ghost" className="h-6 px-1 text-xs" disabled={!itemLocker} onClick={()=>setShowCreateBoxDialog(true)}><Plus className="mr-1 h-3 w-3" />Create box</Button>
+                </div>
+                <BoxPicker value={newItemBox} options={boxesInLocker(storeBoxes,itemStore,itemLocker)} onChange={setNewItemBox} />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="new-stock-quantity" className="flex min-h-6 items-center">Quantity</Label>
                 <Input
                   id="new-stock-quantity"
                   type="number"
@@ -203,19 +218,16 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
                   min={1}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-stock-minimum">Min stock alert</Label>
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="new-stock-minimum" className="flex min-h-6 items-center">Min stock alert</Label>
                 <Input id="new-stock-minimum" type="number" min={0} step={1} placeholder="Optional" value={minQuantity} onChange={e => setMinQuantity(e.target.value)} />
               </div>
             </div>
-              <div className="min-w-0 space-y-2">
-                <Label htmlFor="new-stock-box">Box / location</Label>
-                <BoxPicker value={newItemBox} options={boxesInLocker(storeBoxes,itemStore,itemLocker)} onChange={setNewItemBox} />
-                <Button type="button" size="sm" variant="ghost" disabled={!itemLocker} onClick={()=>setShowCreateBoxDialog(true)}><Plus className="h-4 w-4 mr-1" />Create box</Button>
-              </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            </fieldset>
+            <div className="shrink-0 space-y-2 border-t pt-2">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
               {canDeleteBoxes && (
-                <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowManageBoxes(true)}>
+                <Button type="button" variant="ghost" size="sm" disabled={saving} className="h-8 px-2 text-xs text-muted-foreground" onClick={() => setShowManageBoxes(true)}>
                   <Trash2 className="h-4 w-4 mr-1" /> Manage boxes
                 </Button>
               )}
@@ -223,22 +235,22 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground"
+                disabled={saving} className="h-8 px-2 text-xs text-muted-foreground"
                 onClick={() => { setShowForm(false); setShowBulkDialog(true); }}
               >
                 <Table2 className="h-4 w-4 mr-1" />
                 Bulk entry sheet
               </Button>
+              <Button type="button" variant="ghost" size="sm" className="ml-auto h-8 px-2 text-xs" disabled={saving} onClick={() => setShowForm(false)}>Cancel</Button>
             </div>
-            </fieldset>
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={saving} onClick={() => setShowForm(false)}>Cancel</Button>
+            <DialogFooter className="grid grid-cols-2 gap-2 sm:flex sm:space-x-0">
               <Button type="submit" variant="outline" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker} onClick={e => {
                 e.preventDefault();
                 if (e.currentTarget.form?.reportValidity()) void handleAddItem(true);
               }}>Add &amp; add another</Button>
               <Button type="submit" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker}>{saving ? 'Adding…' : 'Add Item'}</Button>
             </DialogFooter>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

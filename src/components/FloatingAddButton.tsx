@@ -163,7 +163,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
       </div>
 
       <Dialog open={showForm} onOpenChange={open => { if (!saveInFlight.current) setShowForm(open); }}>
-        <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-md sm:p-6 md:max-w-[900px]">
+        <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] w-[calc(100vw-2rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-md sm:p-6 md:max-w-[900px]">
           <DialogHeader>
             <DialogTitle>Add New Item</DialogTitle>
           </DialogHeader>
@@ -173,7 +173,8 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               if (e.currentTarget.reportValidity()) void handleAddItem(true);
             }
           }} className="flex min-h-0 flex-col gap-3">
-            <fieldset disabled={saving} className="min-h-0 space-y-3 overflow-y-auto pr-1">
+            <div className="min-h-0 overflow-y-auto pr-1">
+            <fieldset disabled={saving} className="min-w-0 space-y-3">
             <div className="space-y-1">
               <Label htmlFor="new-stock-name">Product name</Label>
               <Input
@@ -224,6 +225,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               </div>
             </div>
             </fieldset>
+            </div>
             <div className="shrink-0 space-y-2 border-t pt-2">
             <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
               {canDeleteBoxes && (
@@ -244,7 +246,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
               <Button type="button" variant="ghost" size="sm" className="ml-auto h-8 px-2 text-xs" disabled={saving} onClick={() => setShowForm(false)}>Cancel</Button>
             </div>
             <DialogFooter className="grid grid-cols-2 gap-2 sm:flex sm:space-x-0">
-              <Button type="submit" variant="outline" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker} onClick={e => {
+              <Button type="submit" variant="outline" className="px-2 text-xs sm:px-4 sm:text-sm" disabled={saving || !newItemName.trim() || !newItemBox || !itemLocker} onClick={e => {
                 e.preventDefault();
                 if (e.currentTarget.form?.reportValidity()) void handleAddItem(true);
               }}>Add &amp; add another</Button>

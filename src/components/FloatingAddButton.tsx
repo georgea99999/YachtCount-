@@ -204,7 +204,7 @@ const FloatingAddButton = ({ onAddItem, onAddItems, customBoxes, existingBoxes, 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="col-span-2 min-w-0 space-y-1">
                 <div className="flex min-h-6 items-center justify-between gap-2">
-                  <Label>Box / Shelf\u00a0</Label>
+                  <Label>Box / Shelf</Label>
                   <Button type="button" size="sm" variant="ghost" className="h-6 px-1 text-xs" disabled={!itemLocker} onClick={()=>setShowCreateBoxDialog(true)}><Plus className="mr-1 h-3 w-3" />Create box</Button>
                 </div>
                 <BoxPicker value={newItemBox} options={boxesInLocker(storeBoxes,itemStore,itemLocker)} onChange={setNewItemBox} />

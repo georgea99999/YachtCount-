@@ -45,7 +45,9 @@ export interface UsageEntry {
 }
 
 export interface Notification {
-  id: number;
+  id: string;
+  /** Crew member who made the change, stamped by the server. */
+  actor?: string;
   type: 'deleted' | 'added' | 'updated';
   message: string;
   itemName: string;

@@ -20,7 +20,7 @@ interface HeaderProps {
   onMenuClick?: () => void;
   notifications: Notification[];
   onClearNotifications: () => void;
-  onRestoreItem?: (notificationId: number) => void;
+  onRestoreItem?: (notificationId: string) => void;
   onLogout?: () => void;
   canManageNotifications?: boolean;
   onOpenReports?: () => void;
@@ -130,7 +130,7 @@ const Header = ({
             <PopoverContent className="w-80 p-0" align="end">
               <div className="p-3 border-b flex items-center justify-between">
                 <h3 className="font-semibold">Notifications</h3>
-                {canManageNotifications && notifications.length > 0 && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onClearNotifications}>
+                {notifications.length > 0 && <Button title="Clear my notifications" variant="ghost" size="sm" className="h-8 text-xs" onClick={onClearNotifications}>
                     <Trash2 className="h-3 w-3 mr-1" />
                     Clear All
                   </Button>}
@@ -144,7 +144,7 @@ const Header = ({
                         <p className="text-sm">{notif.message}</p>
                         <div className="flex items-center justify-between mt-1">
                           <p className="text-xs text-muted-foreground">
-                            {formatTimestamp(notif.timestamp)}
+                            {notif.actor ? `${notif.actor} · ` : ''}{formatTimestamp(notif.timestamp)}
                           </p>
                           {canManageNotifications && notif.type === 'deleted' && notif.deletedItemData && (
                             <Button

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { StockItem, UsageEntry, Notification } from '@/types/inventory';
 import { StockDetails, StockEdit, stockMatchesSearch } from '@/lib/stockProduct';
 import { supabase } from '@/integrations/supabase/client';
+import { useVesselNotifications } from '@/hooks/useVesselNotifications';
 
 const loadAllStock = async () => {
   const rows = [];
@@ -18,23 +19,25 @@ const getUserId = async () => {
 };
 
 export function useInventory(vesselId?: string) {
-  const [storageKey, setStorageKey] = useState('yachtCountNotifications:pending');
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [usageHistory, setUsageHistory] = useState<UsageEntry[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Shared by every crew account on the vessel, so Admins see crew changes.
+  const { notifications, addNotification, clearNotifications, removeNotifications } = useVesselNotifications(vesselId);
   const [deletedItems, setDeletedItems] = useState<{ item: StockItem; index: number }[]>([]);
   const pendingRestores = useRef(new Set<string>());
   const [customBoxes, setCustomBoxes] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBox, setSelectedBox] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
+  const itemsRef = useRef(stockItems);
+  itemsRef.current = stockItems;
 
   // Load data from Supabase on mount
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
-      const key = `yachtCountNotifications:${vesselId ?? 'legacy'}`;
-      setStorageKey(key);
+      // Notices used to live on each device; drop that copy now they are shared.
+      localStorage.removeItem(`yachtCountNotifications:${vesselId ?? 'legacy'}`);
       
       // Load stock items
       const { data: stockData, error: stockError } = await loadAllStock();
@@ -82,16 +85,6 @@ export function useInventory(vesselId?: string) {
         setCustomBoxes(boxesData.map(b => b.name));
       }
 
-      // Load notifications from localStorage (keeping local for now)
-      const savedNotifications = localStorage.getItem(key);
-      if (savedNotifications) {
-        try {
-          setNotifications(JSON.parse(savedNotifications));
-        } catch {
-          setNotifications([]);
-        }
-      }
-
       setIsLoading(false);
     };
 
@@ -133,11 +126,6 @@ export function useInventory(vesselId?: string) {
     };
   }, [vesselId]);
 
-  // Save notifications to localStorage
-  const saveNotifications = useCallback((notifs: Notification[]) => {
-    localStorage.setItem(storageKey, JSON.stringify(notifs));
-  }, [storageKey]);
-
   // Add custom box
   const addCustomBox = useCallback(async (boxName: string) => {
     if (customBoxes.includes(boxName)) return;
@@ -163,29 +151,6 @@ export function useInventory(vesselId?: string) {
     setSelectedBox(prev => prev === boxName ? '' : prev);
     return { error: null };
   }, [stockItems]);
-
-  // Add notification
-  const addNotification = useCallback((type: Notification['type'], itemName: string, message: string, deletedItemData?: Notification['deletedItemData']) => {
-    const newNotification: Notification = {
-      id: Date.now(),
-      type,
-      itemName,
-      message,
-      timestamp: new Date().toISOString(),
-      deletedItemData,
-    };
-    setNotifications(prev => {
-      const updated = [newNotification, ...prev].slice(0, 50);
-      saveNotifications(updated);
-      return updated;
-    });
-  }, [saveNotifications]);
-
-  // Clear notifications
-  const clearNotifications = useCallback(() => {
-    setNotifications([]);
-    localStorage.removeItem(storageKey);
-  }, [storageKey]);
 
   // Add stock item
   const addStockItem = useCallback(async (name: string, quantity: number, box: string, details: StockDetails & { minQuantity?: number } = {}) => {
@@ -240,7 +205,7 @@ export function useInventory(vesselId?: string) {
         return updated;
       });
       setDeletedItems([]);
-      addNotification('added', name.trim(), `Added "${name.trim()}" (${quantity}) to ${box}`);
+      void addNotification('added', name.trim(), `Added "${name.trim()}" (${quantity}) to ${box}`);
     }
     return !!data;
   }, [stockItems, addNotification]);
@@ -285,7 +250,7 @@ export function useInventory(vesselId?: string) {
         })),
       ]);
       setDeletedItems([]);
-      addNotification('added', valid[0].name.trim(), `Added ${valid.length} items to inventory`);
+      void addNotification('added', valid[0].name.trim(), `Added ${valid.length} items to inventory`);
       return true;
     }
     return false;
@@ -313,10 +278,13 @@ export function useInventory(vesselId?: string) {
       throw error;
     }
 
+    const before = itemsRef.current.find(i => i.id === id);
     setStockItems(prev =>
       prev.map(i => (i.id === id ? { ...i, ...updates } : i))
     );
-    addNotification('updated', updates.name, `Updated "${updates.name}" to ${updates.box}`);
+    void addNotification('updated', updates.name, before && before.box !== updates.box
+      ? `Moved "${updates.name}" from ${before.box} to ${updates.box}`
+      : `Updated "${updates.name}" in ${updates.box}`);
   }, [addNotification]);
 
   // Delete stock item
@@ -338,7 +306,8 @@ export function useInventory(vesselId?: string) {
     }
 
     setDeletedItems([{ item: deletedItem, index: itemIndex }]);
-    addNotification('deleted', deletedItem.name, `Removed "${deletedItem.name}" from ${deletedItem.box}`, {
+    setStockItems(prev => prev.filter(i => i.id !== id));
+    await addNotification('deleted', deletedItem.name, `Removed "${deletedItem.name}" from ${deletedItem.box}`, {
       itemId: deletedItem.id,
       name: deletedItem.name,
       brand: deletedItem.brand,
@@ -348,7 +317,6 @@ export function useInventory(vesselId?: string) {
       minQuantity: deletedItem.minQuantity,
       originalIndex: itemIndex,
     });
-    setStockItems(prev => prev.filter(i => i.id !== id));
   }, [stockItems, addNotification]);
 
   // Restore through one shared, single-flight path. Reusing the original id makes a
@@ -356,7 +324,7 @@ export function useInventory(vesselId?: string) {
   const restoreStockItem = useCallback(async (
     item: Omit<StockItem, 'id'> & { id?: string },
     originalIndex: number,
-    notificationId?: number,
+    notificationId?: string,
   ) => {
     const restoreKey = item.id ?? `legacy-notification:${notificationId}`;
     if (pendingRestores.current.has(restoreKey)) return;
@@ -414,22 +382,15 @@ export function useInventory(vesselId?: string) {
 
       // Consume every deletion notice for this product, including the notice
       // left behind by the corner Undo button.
-      setNotifications(prev => {
-        const updated = prev.filter(notification =>
-          notification.id !== notificationId &&
-          (!item.id || notification.deletedItemData?.itemId !== item.id)
-        );
-        saveNotifications(updated);
-        return updated;
-      });
+      await removeNotifications(notificationId, item.id);
 
       if (data && notificationId !== undefined) {
-        addNotification('added', item.name, `Restored "${item.name}" to ${item.box}`);
+        await addNotification('added', item.name, `Restored "${item.name}" to ${item.box}`);
       }
     } finally {
       pendingRestores.current.delete(restoreKey);
     }
-  }, [addNotification, saveNotifications]);
+  }, [addNotification, removeNotifications]);
 
   // Undo delete - restore item
   const undoDelete = useCallback(async () => {
@@ -498,11 +459,11 @@ export function useInventory(vesselId?: string) {
     // Update local state
     setStockItems(prev => prev.map(i => i.box === oldName ? { ...i, box: newName } : i));
     setUsageHistory(prev => prev.map(e => e.box === oldName ? { ...e, box: newName } : e));
-    addNotification('updated', oldName, `Renamed "${oldName}" to "${newName}"`);
+    void addNotification('updated', oldName, `Renamed "${oldName}" to "${newName}"`);
   }, [customBoxes, addNotification]);
 
   // Restore a deleted item from notification data
-  const restoreFromNotification = useCallback(async (notificationId: number) => {
+  const restoreFromNotification = useCallback(async (notificationId: string) => {
     const notif = notifications.find(n => n.id === notificationId);
     if (!notif?.deletedItemData) return;
 

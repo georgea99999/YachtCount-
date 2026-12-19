@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   owner: false,
   items: [] as TestStockItem[],
   insertCount: 0,
+  notices: [] as Record<string, unknown>[],
+  clearedAt: null as string | null,
+  session: 'Tester',
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
@@ -28,9 +31,26 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     let operation: 'select' | 'insert' | 'delete' = 'select';
     let payload: Partial<TestStockItem> | undefined;
     let idFilter: string | undefined;
+    const filters: Record<string, string> = {};
+    let after: string | undefined;
     let single = false;
 
     const execute = () => {
+      if (table === 'notification_clears') {
+        if (operation === 'insert') { state.clearedAt = (payload as { cleared_at: string }).cleared_at; return { data: null, error: null }; }
+        return { data: state.clearedAt ? { cleared_at: state.clearedAt } : null, error: null };
+      }
+      if (table === 'vessel_notifications') {
+        if (operation === 'insert') {
+          const row = { ...payload, id: `notice-${state.notices.length + 1}-${Math.random()}`, actor_username: state.session, created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, state.notices.length + 1)).toISOString() };
+          state.notices.push(row);
+          return { data: single ? row : [row], error: null };
+        }
+        const matches = (row: Record<string, unknown>) => Object.entries(filters).every(([field, value]) =>
+          field === 'deleted_item->>itemId' ? (row.deleted_item as { itemId?: string } | null)?.itemId === value : row[field] === value);
+        if (operation === 'delete') { state.notices = state.notices.filter(row => !matches(row)); return { data: null, error: null }; }
+        return { data: state.notices.filter(row => matches(row) && (!after || (row.created_at as string) > after)).reverse(), error: null };
+      }
       if (table !== 'stock_items') return { data: [], error: null };
 
       if (operation === 'insert') {
@@ -68,8 +88,13 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
       select: () => builder,
       order: () => builder,
       range: () => builder,
+      limit: () => builder,
+      gt: (_field: string, value: string) => { after = value; return builder; },
+      maybeSingle: () => builder,
+      upsert: (value: Partial<TestStockItem>) => { operation = 'insert'; payload = value; return builder; },
       eq: (field: string, value: string) => {
         if (field === 'id') idFilter = value;
+        filters[field] = value;
         return builder;
       },
       insert: (value: Partial<TestStockItem>) => {
@@ -109,6 +134,9 @@ beforeEach(() => {
   state.owner = true;
   state.items = [initialItem()];
   state.insertCount = 0;
+  state.notices = [];
+  state.clearedAt = null;
+  state.session = 'Tester';
   localStorage.clear();
 });
 
@@ -190,4 +218,36 @@ it('can delete an item again after either restore path', async () => {
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   expect(result.current.stockItems).toHaveLength(0);
   expect(state.items).toHaveLength(0);
+});
+
+it('shows a crew member\'s stock change to another account on the vessel, with their name', async () => {
+  state.session = 'Deckhand Dan';
+  const crew = renderHook(() => useInventory('vessel-1'));
+  await waitFor(() => expect(crew.result.current.stockItems).toHaveLength(1));
+  await act(async () => { await crew.result.current.editStockItem('item-1', { name: 'Mooring line', box: 'Bosun box 3' }); });
+  await waitFor(() => expect(crew.result.current.notifications).toHaveLength(1));
+
+  const admin = renderHook(() => useInventory('vessel-1'));
+  await waitFor(() => expect(admin.result.current.notifications).toHaveLength(1));
+  expect(admin.result.current.notifications[0]).toMatchObject({
+    type: 'updated',
+    actor: 'Deckhand Dan',
+    message: 'Moved "Mooring line" from Deck locker to Bosun box 3',
+  });
+});
+
+it('lets one person clear their list without removing the notices for everyone else', async () => {
+  const { result } = renderHook(() => useInventory('vessel-1'));
+  await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
+  await act(async () => { await result.current.deleteStockItem('item-1'); });
+  expect(result.current.notifications).toHaveLength(1);
+
+  await act(async () => { await result.current.clearNotifications(); });
+  expect(result.current.notifications).toHaveLength(0);
+  expect(state.notices).toHaveLength(1);
+
+  // Still cleared for this person after reopening the app.
+  const reopened = renderHook(() => useInventory('vessel-1'));
+  await waitFor(() => expect(reopened.result.current.stockItems).toHaveLength(0));
+  expect(reopened.result.current.notifications).toHaveLength(0);
 });

@@ -211,6 +211,13 @@
       "when": 1797401009559,
       "tag": "0029_public_locker_box_order",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797671546601,
+      "tag": "0030_vessel_notifications",
+      "breakpoints": true
     }
   ]
 }

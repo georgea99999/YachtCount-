@@ -290,6 +290,22 @@ export type Database = {
           },
         ]
       }
+      notification_clears: {
+        Row: {
+          cleared_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cleared_at: string
+          user_id: string
+        }
+        Update: {
+          cleared_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_admins: {
         Row: {
           created_at: string
@@ -603,6 +619,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "vessel_members_vessel_id_fkey"
+            columns: ["vessel_id"]
+            isOneToOne: false
+            referencedRelation: "vessels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vessel_notifications: {
+        Row: {
+          actor_username: string | null
+          created_at: string
+          deleted_item: Json | null
+          id: string
+          item_name: string
+          message: string
+          type: string
+          vessel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_username?: string | null
+          created_at?: string
+          deleted_item?: Json | null
+          id?: string
+          item_name: string
+          message: string
+          type: string
+          vessel_id: string
+        }
+        Update: {
+          actor_username?: string | null
+          created_at?: string
+          deleted_item?: Json | null
+          id?: string
+          item_name?: string
+          message?: string
+          type?: string
+          vessel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vessel_notifications_vessel_id_fkey"
             columns: ["vessel_id"]
             isOneToOne: false
             referencedRelation: "vessels"

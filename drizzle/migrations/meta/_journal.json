@@ -218,6 +218,13 @@
       "when": 1797671546601,
       "tag": "0030_vessel_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797769275559,
+      "tag": "0031_record_stock_notifications_atomically",
+      "breakpoints": true
     }
   ]
 }

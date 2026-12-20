@@ -1,119 +1,78 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Notification } from '@/types/inventory';
 import { supabase } from '@/integrations/supabase/client';
 
-type Row = {
-  id: string;
-  type: string;
-  item_name: string;
-  message: string;
-  created_at: string;
-  actor_username: string | null;
-  deleted_item: unknown;
-};
-
-const toNotification = (row: Row): Notification => ({
-  id: row.id,
-  type: row.type as Notification['type'],
-  itemName: row.item_name,
-  message: row.message,
-  timestamp: row.created_at,
-  actor: row.actor_username ?? undefined,
-  deletedItemData: (row.deleted_item as Notification['deletedItemData']) ?? undefined,
-});
-
-const LIMIT = 50;
-
-/**
- * Vessel-wide stock notifications. Every crew account on the vessel reads the same
- * list; clearing only moves this person's own "cleared up to" marker.
- */
+/** Stock changes are recorded by server triggers, never by client-supplied messages. */
 export function useVesselNotifications(vesselId?: string) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const latest = useRef<Notification[]>([]);
-  latest.current = notifications;
-  // Bumped by every local change so a slower, older read cannot overwrite it.
-  const version = useRef(0);
-
-  const load = useCallback(async () => {
-    if (!vesselId) { setNotifications([]); return; }
-    const started = ++version.current;
-    try {
+  const client = useQueryClient();
+  const key = ['vessel-notifications', vesselId];
+  const query = useQuery({
+    queryKey: key,
+    enabled: !!vesselId,
+    gcTime: 0,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<Notification[]> => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: cleared } = await supabase
-        .from('notification_clears').select('cleared_at').eq('user_id', user.id).maybeSingle();
-      let query = supabase.from('vessel_notifications')
-        .select('id,type,item_name,message,created_at,actor_username,deleted_item');
-      if (cleared?.cleared_at) query = query.gt('created_at', cleared.cleared_at);
-      const { data, error } = await query.order('created_at', { ascending: false }).limit(LIMIT);
-      if (error || !Array.isArray(data) || started !== version.current) return;
-      setNotifications((data as Row[]).map(toNotification));
-    } catch (error) {
-      console.error('Unable to load notifications:', error);
-    }
+      if (!user) return [];
+      const { data: cleared, error: clearError } = await supabase.from('notification_clears')
+        .select('cleared_at').eq('user_id', user.id).maybeSingle();
+      if (clearError) throw clearError;
+      let request = supabase.from('vessel_notifications')
+        .select('id,type,item_name,message,created_at,actor_username,deleted_item')
+        .eq('vessel_id', vesselId).is('resolved_at', null);
+      if (cleared?.cleared_at) request = request.gt('created_at', cleared.cleared_at);
+      const { data, error } = await request.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50);
+      if (error) throw error;
+      return (data ?? []).map(row => ({
+        id: row.id, type: row.type as Notification['type'], itemName: row.item_name,
+        message: row.message, timestamp: row.created_at, actor: row.actor_username ?? undefined,
+        deletedItemData: (row.deleted_item as Notification['deletedItemData']) ?? undefined,
+      }));
+    },
+  });
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const refreshNotifications = useCallback(async () => {
+    if (vesselId) await queryRef.current.refetch();
   }, [vesselId]);
 
   useEffect(() => {
-    void load();
     if (!vesselId) return;
-    const channel = supabase
-      .channel(`vessel-notifications-${vesselId}-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'vessel_notifications', filter: `vessel_id=eq.${vesselId}` }, () => { void load(); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [vesselId, load]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Imports can add many products at once; collapse the events into one reload.
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void client.invalidateQueries({ queryKey: ['vessel-notifications', vesselId] }); }, 100);
+    };
+    const channel = supabase.channel(`vessel-notifications-${vesselId}-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'vessel_notifications', filter: `vessel_id=eq.${vesselId}` }, invalidate)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'vessel_notifications', filter: `vessel_id=eq.${vesselId}` }, invalidate)
+      .subscribe(status => { if (status === 'SUBSCRIBED') invalidate(); });
+    return () => { if (timer) clearTimeout(timer); void supabase.removeChannel(channel); };
+  }, [vesselId, client]);
 
-  /** Records a notice for the whole vessel. Never throws: a failed notice must not fail the stock change. */
-  const addNotification = useCallback(async (
-    type: Notification['type'],
-    itemName: string,
-    message: string,
-    deletedItemData?: Notification['deletedItemData'],
-  ) => {
-    try {
-      const { data, error } = await supabase.from('vessel_notifications')
-        .insert({ type, item_name: itemName.slice(0, 300), message: message.slice(0, 600), deleted_item: deletedItemData ?? null } as never)
-        .select('id,type,item_name,message,created_at,actor_username,deleted_item')
-        .single();
-      if (error || !data || Array.isArray(data)) { if (error) console.error('Notification not shared:', error); return; }
-      version.current++;
-      const added = toNotification(data as Row);
-      setNotifications(prev => [added, ...prev.filter(n => n.id !== added.id)].slice(0, LIMIT));
-    } catch (error) {
-      console.error('Notification not shared:', error);
-    }
-  }, []);
-
-  /** Hides everything currently listed for this person only; other crew still see it. */
-  const clearNotifications = useCallback(async () => {
-    const newest = latest.current[0];
-    if (!newest) return;
-    version.current++;
-    setNotifications([]);
-    try {
+  const clear = useMutation({
+    mutationFn: async (timestamp: string) => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) throw new Error('Sign in to clear notifications');
       const { error } = await supabase.from('notification_clears')
-        .upsert({ user_id: user.id, cleared_at: newest.timestamp }, { onConflict: 'user_id' });
-      if (error) console.error('Unable to clear notifications:', error);
-    } catch (error) {
-      console.error('Unable to clear notifications:', error);
-    }
-  }, []);
+        .upsert({ user_id: user.id, cleared_at: timestamp }, { onConflict: 'user_id' });
+      if (error) throw error;
+      await client.cancelQueries({ queryKey: key });
+      // Preserve any new notices that arrived while the clear request was saving.
+      client.setQueryData<Notification[]>(key, previous => (previous ?? []).filter(n => n.timestamp > timestamp));
+      await client.invalidateQueries({ queryKey: key });
+    },
+    onError: () => { toast.error('Could not clear notifications. Please try again.'); },
+  });
+  const notifications = vesselId ? query.data ?? [] : [];
+  const clearNotifications = async () => {
+    const newest = notifications[0];
+    if (!newest || clear.isPending) return;
+    try { await clear.mutateAsync(newest.timestamp); } catch { /* Notice and draft list retained. */ }
+  };
 
-  /** Consumes deletion notices once the product is restored (Admins only on the server). */
-  const removeNotifications = useCallback(async (notificationId?: string, itemId?: string) => {
-    version.current++;
-    setNotifications(prev => prev.filter(n =>
-      n.id !== notificationId && (!itemId || n.deletedItemData?.itemId !== itemId)));
-    try {
-      if (notificationId) await supabase.from('vessel_notifications').delete().eq('id', notificationId);
-      if (itemId) await supabase.from('vessel_notifications').delete().eq('deleted_item->>itemId', itemId);
-    } catch (error) {
-      console.error('Unable to remove notification:', error);
-    }
-  }, []);
-
-  return { notifications, addNotification, clearNotifications, removeNotifications };
+  return { notifications, refreshNotifications, clearNotifications, notificationsError: query.isError };
 }

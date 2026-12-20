@@ -634,6 +634,7 @@ export type Database = {
           id: string
           item_name: string
           message: string
+          resolved_at: string | null
           type: string
           vessel_id: string
         }
@@ -645,6 +646,7 @@ export type Database = {
           id?: string
           item_name: string
           message: string
+          resolved_at?: string | null
           type: string
           vessel_id: string
         }
@@ -655,6 +657,7 @@ export type Database = {
           id?: string
           item_name?: string
           message?: string
+          resolved_at?: string | null
           type?: string
           vessel_id?: string
         }

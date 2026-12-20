@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { StockItem, UsageEntry, Notification } from '@/types/inventory';
+import { StockItem, UsageEntry } from '@/types/inventory';
 import { StockDetails, StockEdit, stockMatchesSearch } from '@/lib/stockProduct';
 import { supabase } from '@/integrations/supabase/client';
 import { useVesselNotifications } from '@/hooks/useVesselNotifications';
@@ -22,15 +22,13 @@ export function useInventory(vesselId?: string) {
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [usageHistory, setUsageHistory] = useState<UsageEntry[]>([]);
   // Shared by every crew account on the vessel, so Admins see crew changes.
-  const { notifications, addNotification, clearNotifications, removeNotifications } = useVesselNotifications(vesselId);
+  const { notifications, refreshNotifications, clearNotifications } = useVesselNotifications(vesselId);
   const [deletedItems, setDeletedItems] = useState<{ item: StockItem; index: number }[]>([]);
   const pendingRestores = useRef(new Set<string>());
   const [customBoxes, setCustomBoxes] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBox, setSelectedBox] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
-  const itemsRef = useRef(stockItems);
-  itemsRef.current = stockItems;
 
   // Load data from Supabase on mount
   useEffect(() => {
@@ -205,10 +203,10 @@ export function useInventory(vesselId?: string) {
         return updated;
       });
       setDeletedItems([]);
-      void addNotification('added', name.trim(), `Added "${name.trim()}" (${quantity}) to ${box}`);
+      await refreshNotifications();
     }
     return !!data;
-  }, [stockItems, addNotification]);
+  }, [stockItems, refreshNotifications]);
 
   // Add multiple stock items at once (bulk entry)
   const addStockItems = useCallback(async (items: ({ name: string; quantity: number; box: string; minQuantity?: number } & StockDetails)[]) => {
@@ -250,11 +248,11 @@ export function useInventory(vesselId?: string) {
         })),
       ]);
       setDeletedItems([]);
-      void addNotification('added', valid[0].name.trim(), `Added ${valid.length} items to inventory`);
+      await refreshNotifications();
       return true;
     }
     return false;
-  }, [stockItems, addNotification]);
+  }, [stockItems, refreshNotifications]);
 
   const applyQuantity = useCallback(async (id: string, delta?: number, absolute?: number) => {
     const { data, error } = await supabase.rpc('adjust_stock', { item_id: id, delta, absolute_quantity: absolute });
@@ -278,14 +276,11 @@ export function useInventory(vesselId?: string) {
       throw error;
     }
 
-    const before = itemsRef.current.find(i => i.id === id);
     setStockItems(prev =>
       prev.map(i => (i.id === id ? { ...i, ...updates } : i))
     );
-    void addNotification('updated', updates.name, before && before.box !== updates.box
-      ? `Moved "${updates.name}" from ${before.box} to ${updates.box}`
-      : `Updated "${updates.name}" in ${updates.box}`);
-  }, [addNotification]);
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   // Delete stock item
   const deleteStockItem = useCallback(async (id: string) => {
@@ -307,17 +302,8 @@ export function useInventory(vesselId?: string) {
 
     setDeletedItems([{ item: deletedItem, index: itemIndex }]);
     setStockItems(prev => prev.filter(i => i.id !== id));
-    await addNotification('deleted', deletedItem.name, `Removed "${deletedItem.name}" from ${deletedItem.box}`, {
-      itemId: deletedItem.id,
-      name: deletedItem.name,
-      brand: deletedItem.brand,
-      size: deletedItem.size,
-      quantity: deletedItem.quantity,
-      box: deletedItem.box,
-      minQuantity: deletedItem.minQuantity,
-      originalIndex: itemIndex,
-    });
-  }, [stockItems, addNotification]);
+    await refreshNotifications();
+  }, [stockItems, refreshNotifications]);
 
   // Restore through one shared, single-flight path. Reusing the original id makes a
   // repeated restore harmless and keeps future edits/deletes tied to the same row.
@@ -380,17 +366,12 @@ export function useInventory(vesselId?: string) {
         setDeletedItems([]);
       }
 
-      // Consume every deletion notice for this product, including the notice
-      // left behind by the corner Undo button.
-      await removeNotifications(notificationId, item.id);
-
-      if (data && notificationId !== undefined) {
-        await addNotification('added', item.name, `Restored "${item.name}" to ${item.box}`);
-      }
+      // The stock-insert trigger resolves deletion notices for every account.
+      await refreshNotifications();
     } finally {
       pendingRestores.current.delete(restoreKey);
     }
-  }, [addNotification, removeNotifications]);
+  }, [refreshNotifications]);
 
   // Undo delete - restore item
   const undoDelete = useCallback(async () => {
@@ -459,8 +440,8 @@ export function useInventory(vesselId?: string) {
     // Update local state
     setStockItems(prev => prev.map(i => i.box === oldName ? { ...i, box: newName } : i));
     setUsageHistory(prev => prev.map(e => e.box === oldName ? { ...e, box: newName } : e));
-    void addNotification('updated', oldName, `Renamed "${oldName}" to "${newName}"`);
-  }, [customBoxes, addNotification]);
+    await refreshNotifications();
+  }, [customBoxes, refreshNotifications]);
 
   // Restore a deleted item from notification data
   const restoreFromNotification = useCallback(async (notificationId: string) => {

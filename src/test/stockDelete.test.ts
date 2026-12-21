@@ -1,6 +1,13 @@
+import { createElement, type PropsWithChildren } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useInventory } from '@/hooks/useInventory';
+
+const queryWrapper = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return ({ children }: PropsWithChildren) => createElement(QueryClientProvider, { client }, children);
+};
 
 type TestStockItem = {
   id: string;
@@ -21,6 +28,8 @@ const state = vi.hoisted(() => ({
   notices: [] as Record<string, unknown>[],
   clearedAt: null as string | null,
   session: 'Tester',
+  clearFails: false,
+  listeners: [] as (() => void)[],
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
@@ -28,15 +37,21 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     getUser: async () => ({ data: { user: { id: 'user-1' } } }),
   },
   from: (table: string) => {
-    let operation: 'select' | 'insert' | 'delete' = 'select';
+    let operation: 'select' | 'insert' | 'delete' | 'update' = 'select';
     let payload: Partial<TestStockItem> | undefined;
     let idFilter: string | undefined;
     const filters: Record<string, string> = {};
     let after: string | undefined;
     let single = false;
 
+    const record = (item: TestStockItem, type: string, message: string, deleted_item?: Record<string, unknown>) => {
+      state.notices.push({ id: `notice-${Math.random()}`, vessel_id: 'vessel-1', type, item_name: item.name, message, deleted_item,
+        actor_username: state.session, created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, state.notices.length + 1)).toISOString() });
+      for (const listener of state.listeners) listener();
+    };
     const execute = () => {
       if (table === 'notification_clears') {
+        if (operation === 'insert' && state.clearFails) return { data: null, error: { message: 'Save failed' } };
         if (operation === 'insert') { state.clearedAt = (payload as { cleared_at: string }).cleared_at; return { data: null, error: null }; }
         return { data: state.clearedAt ? { cleared_at: state.clearedAt } : null, error: null };
       }
@@ -46,7 +61,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
           state.notices.push(row);
           return { data: single ? row : [row], error: null };
         }
-        const matches = (row: Record<string, unknown>) => Object.entries(filters).every(([field, value]) =>
+        const matches = (row: Record<string, unknown>) => !row.resolved_at && Object.entries(filters).every(([field, value]) =>
           field === 'deleted_item->>itemId' ? (row.deleted_item as { itemId?: string } | null)?.itemId === value : row[field] === value);
         if (operation === 'delete') { state.notices = state.notices.filter(row => !matches(row)); return { data: null, error: null }; }
         return { data: state.notices.filter(row => matches(row) && (!after || (row.created_at as string) > after)).reverse(), error: null };
@@ -69,17 +84,32 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
           sort_order: payload?.sort_order ?? 0,
           user_id: payload?.user_id,
         };
+        const restoring = state.notices.some(n => n.type === 'deleted' && (n.deleted_item as {itemId:string})?.itemId === inserted.id);
+        state.notices = state.notices.map(n => (n.deleted_item as {itemId:string})?.itemId === inserted.id ? {...n, resolved_at: 'now'} : n);
         state.items.push(inserted);
+        record(inserted, 'added', restoring ? `Restored "${inserted.name}" to ${inserted.box}` : `Added "${inserted.name}" to ${inserted.box}`);
         return { data: single ? inserted : [inserted], error: null };
       }
 
       if (operation === 'delete') {
         if (!state.owner) return { data: [], error: null };
         const removed = state.items.filter(item => item.id === idFilter);
+        for (const item of removed) record(item, 'deleted', `Removed "${item.name}" from ${item.box}`, {
+          itemId: item.id, name: item.name, quantity: item.quantity, box: item.box, minQuantity: item.min_quantity, brand: item.brand, size: item.size, originalIndex: item.sort_order,
+        });
         state.items = state.items.filter(item => item.id !== idFilter);
         return { data: removed.map(item => ({ id: item.id })), error: null };
       }
 
+      if (operation === 'update') {
+        state.items = state.items.map(item => {
+          if (item.id !== idFilter) return item;
+          const updated = {...item,...payload};
+          record(updated, 'updated', `Moved "${updated.name}" from ${item.box} to ${updated.box}`);
+          return updated;
+        });
+        return { data: null, error: null };
+      }
       const selected = state.items.filter(item => !idFilter || item.id === idFilter);
       return { data: single ? selected[0] ?? null : selected, error: null };
     };
@@ -89,6 +119,8 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
       order: () => builder,
       range: () => builder,
       limit: () => builder,
+      is: () => builder,
+      update: (value: Partial<TestStockItem>) => { operation = 'update'; payload = value; return builder; },
       gt: (_field: string, value: string) => { after = value; return builder; },
       maybeSingle: () => builder,
       upsert: (value: Partial<TestStockItem>) => { operation = 'insert'; payload = value; return builder; },
@@ -114,8 +146,14 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
     };
     return builder;
   },
-  channel: () => {
-    const channel = { on: () => channel, subscribe: () => channel };
+  channel: (name: string) => {
+    const channel = {
+      on: (_event: string, _filter: unknown, callback: () => void) => {
+        if (name.startsWith('vessel-notifications-')) state.listeners.push(callback);
+        return channel;
+      },
+      subscribe: () => channel,
+    };
     return channel;
   },
   removeChannel: vi.fn(),
@@ -137,12 +175,14 @@ beforeEach(() => {
   state.notices = [];
   state.clearedAt = null;
   state.session = 'Tester';
+  state.clearFails = false;
+  state.listeners = [];
   localStorage.clear();
 });
 
 it('preserves brand and size through notification recovery', async () => {
   state.items = [{ ...initialItem(), brand: 'Flitz', size: '500ml' }];
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems[0]).toMatchObject({ brand: 'Flitz', size: '500ml' }));
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   const id = result.current.notifications[0].id;
@@ -153,7 +193,7 @@ it('preserves brand and size through notification recovery', async () => {
 
 it('keeps stock and creates no deletion notification when crew deletion is denied', async () => {
   state.owner = false;
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   await act(async () => { await result.current.deleteStockItem('item-1'); });
@@ -164,7 +204,7 @@ it('keeps stock and creates no deletion notification when crew deletion is denie
 });
 
 it('removes stock and preserves undo data after an authorized admin deletion', async () => {
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   expect(result.current.stockItems).toHaveLength(0);
@@ -176,7 +216,7 @@ it('removes stock and preserves undo data after an authorized admin deletion', a
 });
 
 it('restores only once when undo and notification recovery are both used', async () => {
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   const notificationId = result.current.notifications[0].id;
@@ -200,7 +240,7 @@ it('restores only once when undo and notification recovery are both used', async
 });
 
 it('can delete an item again after either restore path', async () => {
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   await act(async () => { await result.current.undoDelete(); });
@@ -222,12 +262,13 @@ it('can delete an item again after either restore path', async () => {
 
 it('shows a crew member\'s stock change to another account on the vessel, with their name', async () => {
   state.session = 'Deckhand Dan';
-  const crew = renderHook(() => useInventory('vessel-1'));
+  const crew = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(crew.result.current.stockItems).toHaveLength(1));
+  const admin = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
+  await waitFor(() => expect(admin.result.current.stockItems).toHaveLength(1));
   await act(async () => { await crew.result.current.editStockItem('item-1', { name: 'Mooring line', box: 'Bosun box 3' }); });
   await waitFor(() => expect(crew.result.current.notifications).toHaveLength(1));
 
-  const admin = renderHook(() => useInventory('vessel-1'));
   await waitFor(() => expect(admin.result.current.notifications).toHaveLength(1));
   expect(admin.result.current.notifications[0]).toMatchObject({
     type: 'updated',
@@ -237,7 +278,7 @@ it('shows a crew member\'s stock change to another account on the vessel, with t
 });
 
 it('lets one person clear their list without removing the notices for everyone else', async () => {
-  const { result } = renderHook(() => useInventory('vessel-1'));
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
   await act(async () => { await result.current.deleteStockItem('item-1'); });
   expect(result.current.notifications).toHaveLength(1);
@@ -247,7 +288,17 @@ it('lets one person clear their list without removing the notices for everyone e
   expect(state.notices).toHaveLength(1);
 
   // Still cleared for this person after reopening the app.
-  const reopened = renderHook(() => useInventory('vessel-1'));
+  const reopened = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
   await waitFor(() => expect(reopened.result.current.stockItems).toHaveLength(0));
   expect(reopened.result.current.notifications).toHaveLength(0);
+});
+
+it('keeps the visible list if personal clearing fails', async () => {
+  const { result } = renderHook(() => useInventory('vessel-1'), { wrapper: queryWrapper() });
+  await waitFor(() => expect(result.current.stockItems).toHaveLength(1));
+  await act(async () => { await result.current.deleteStockItem('item-1'); });
+  state.clearFails = true;
+  await act(async () => { await result.current.clearNotifications(); });
+  expect(result.current.notifications).toHaveLength(1);
+  expect(state.clearedAt).toBeNull();
 });

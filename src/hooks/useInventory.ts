@@ -260,7 +260,8 @@ export function useInventory(vesselId?: string) {
     setStockItems(prev => prev.map(i => i.id === id ? {...i, quantity: data} : i));
     const {data:history} = await supabase.from('usage_history').select('*').order('recorded_at',{ascending:false});
     if(history) setUsageHistory(history.map(e=>({date:e.recorded_at,itemName:e.item_name,box:e.box,quantity:e.quantity,actorUsername:e.actor_username??undefined})));
-  }, []);
+    await refreshNotifications();
+  }, [refreshNotifications]);
   const updateStockQuantity = useCallback((id: string, change: number) => applyQuantity(id, change), [applyQuantity]);
   const updateStockQuantityDirect = useCallback((id: string, value: number) => applyQuantity(id, undefined, value), [applyQuantity]);
 

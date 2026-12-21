@@ -225,6 +225,13 @@
       "when": 1797769275559,
       "tag": "0031_record_stock_notifications_atomically",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797833879426,
+      "tag": "0032_limit_notification_table_privileges",
+      "breakpoints": true
     }
   ]
 }

@@ -715,6 +715,7 @@ export type Database = {
         Args: { location_id: string; location_type: string }
         Returns: boolean
       }
+      delete_vessel_data: { Args: { vid: string }; Returns: boolean }
       locker_count_status: {
         Args: Record<PropertyKey, never>
         Returns: {

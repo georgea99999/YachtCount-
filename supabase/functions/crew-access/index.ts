@@ -3,6 +3,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { crewEmail, normalizeCrewName } from '../_shared/crewIdentity.ts';
 import { crewAdminError, rotateCrewPasswords } from '../_shared/crewAdmin.ts';
+import { deleteVessel } from '../_shared/vesselDeletion.ts';
 const name = z.string().max(100).transform((value, context) => {
   try { return normalizeCrewName(value); } catch { context.addIssue({code:z.ZodIssueCode.custom,message:'Enter a valid full name'}); return z.NEVER; }
 });
@@ -68,17 +69,28 @@ Deno.serve(async req => {
         const {data:vessel}=await admin.from('vessels').select('active').eq('id',request.vesselId).maybeSingle();
         if(!vessel) return respond({error:'Vessel not found'},404);
         if(vessel.active) return respond({error:'Deactivate the vessel before deleting it'},400);
-        const {data:crew}=await admin.from('vessel_members').select('user_id').eq('vessel_id',request.vesselId);
-        const ids=(crew??[]).map(c=>c.user_id).filter(id=>id!==user.id);
         const vid=request.vesselId;
-        for(const t of ['stock_items','custom_boxes','usage_history','tasks','deck_orders','user_roles','vessel_members','vessel_credentials']) {
-          const {error}=await admin.from(t).delete().eq('vessel_id',vid);
-          if(error) return respond({error:`Unable to delete vessel data (${t})`},500);
-        }
-        if(ids.length) await admin.from('profiles').delete().in('id',ids);
-        for(const id of ids) await admin.auth.admin.deleteUser(id);
-        const {error}=await admin.from('vessels').delete().eq('id',vid);
-        if(error) return respond({error:'Unable to delete vessel'},500);
+        const result=await deleteVessel({
+          crewIds:async()=>{const {data,error}=await admin.from('vessel_members').select('user_id').eq('vessel_id',vid);return error?null:(data??[]).map(c=>c.user_id).filter(id=>id!==user.id);},
+          filePaths:async()=>{
+            const paths:string[]=[];
+            for(let from=0;;from+=1000) {
+              const {data,error}=await admin.from('attachments').select('path').eq('vessel_id',vid).order('id').range(from,from+999);
+              if(error) return null;
+              paths.push(...(data??[]).map(r=>r.path));
+              if(!data || data.length<1000) break;
+            }
+            const {data:reports,error}=await admin.from('damage_reports').select('photo_paths').eq('vessel_id',vid);
+            if(error) return null;
+            return [...paths,...(reports??[]).flatMap(r=>r.photo_paths??[])];
+          },
+          // One transaction: stores, lockers and boxes are cleared in dependency order or nothing is removed.
+          deleteData:async()=>{const {error}=await admin.rpc('delete_vessel_data',{vid});return !error;},
+          removeFiles:async paths=>{const {error}=await admin.storage.from('attachments').remove(paths);return !error;},
+          deleteAccount:async id=>{const {error}=await admin.auth.admin.deleteUser(id);return !error;},
+        });
+        if(result==='failed') return respond({error:'Unable to delete vessel. Nothing was removed; please try again.'},500);
+        if(result==='incomplete') return respond({error:'Vessel deleted, but some crew logins or files could not be cleaned up.'},500);
         return respond({ok:true});
       }
       const {data:created,error:createError}=await admin.auth.admin.createUser({email:await crewEmail(request.username),password:request.password,email_confirm:true});

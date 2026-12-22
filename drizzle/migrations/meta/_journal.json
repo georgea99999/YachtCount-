@@ -232,6 +232,13 @@
       "when": 1797833879426,
       "tag": "0032_limit_notification_table_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797946775002,
+      "tag": "0033_delete_vessel_data",
+      "breakpoints": true
     }
   ]
 }

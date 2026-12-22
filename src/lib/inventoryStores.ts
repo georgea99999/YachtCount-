@@ -27,5 +27,18 @@ export function alphabetizeLocations<T extends { name: string }>(locations: T[])
   return [...locations].sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}));
 }
 export function orderedBoxNames(names: string[], boxes: InventoryBox[], lockers: InventoryLocker[]): string[] {
-  return [...names].sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}));
+  // Lockers first (natural A–Z), then boxes within each locker, so lists follow the locker menu.
+  const cmp = (a: string, b: string) => a.localeCompare(b,'en',{numeric:true,sensitivity:'base'});
+  const lockerNames = new Map(lockers.map(l => [l.id, l.name]));
+  const lockerOf = new Map(boxes.map(b => [b.name, b.locker_id ? lockerNames.get(b.locker_id) : undefined]));
+  return [...names].sort((a,b)=>{
+    const la = lockerOf.get(a), lb = lockerOf.get(b);
+    if (la !== lb) {
+      if (la === undefined) return 1;
+      if (lb === undefined) return -1;
+      const byLocker = cmp(la, lb);
+      if (byLocker) return byLocker;
+    }
+    return cmp(a,b);
+  });
 }

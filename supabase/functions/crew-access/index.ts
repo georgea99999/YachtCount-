@@ -3,7 +3,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { crewEmail, normalizeCrewName } from '../_shared/crewIdentity.ts';
 import { crewAdminError, rotateCrewPasswords } from '../_shared/crewAdmin.ts';
-import { deleteVessel } from '../_shared/vesselDeletion.ts';
+import { deleteVessel } from './vesselDeletion.ts';
 const name = z.string().max(100).transform((value, context) => {
   try { return normalizeCrewName(value); } catch { context.addIssue({code:z.ZodIssueCode.custom,message:'Enter a valid full name'}); return z.NEVER; }
 });
@@ -56,15 +56,18 @@ Deno.serve(async req => {
         })});
       }
       if(request.action==='set-vessel-active') {
-        const {data:own}=await admin.from('vessel_members').select('vessel_id').eq('user_id',user.id).maybeSingle();
+        const {data:own,error:ownError}=await admin.from('vessel_members').select('vessel_id').eq('user_id',user.id).maybeSingle();
+        if(ownError) return respond({error:'Unable to check your vessel access'},503);
         if(!request.active && own?.vessel_id===request.vesselId) return respond({error:'You cannot deactivate your own vessel'},400);
         // Vessel-level switch is enforced in RLS via crew_access_enabled, so existing sessions lose access too.
-        const {error}=await admin.from('vessels').update({active:request.active,deactivated_at:request.active?null:new Date().toISOString()}).eq('id',request.vesselId);
+        const {data:updated,error}=await admin.from('vessels').update({active:request.active,deactivated_at:request.active?null:new Date().toISOString()}).eq('id',request.vesselId).select('id').maybeSingle();
         if(error) return respond({error:'Unable to update vessel'},500);
+        if(!updated) return respond({error:'Vessel not found'},404);
         return respond({ok:true});
       }
       if(request.action==='delete-vessel') {
-        const {data:own}=await admin.from('vessel_members').select('vessel_id').eq('user_id',user.id).maybeSingle();
+        const {data:own,error:ownError}=await admin.from('vessel_members').select('vessel_id').eq('user_id',user.id).maybeSingle();
+        if(ownError) return respond({error:'Unable to check your vessel access'},503);
         if(own?.vessel_id===request.vesselId) return respond({error:'You cannot delete your own vessel'},400);
         const {data:vessel}=await admin.from('vessels').select('active').eq('id',request.vesselId).maybeSingle();
         if(!vessel) return respond({error:'Vessel not found'},404);
@@ -74,15 +77,21 @@ Deno.serve(async req => {
           crewIds:async()=>{const {data,error}=await admin.from('vessel_members').select('user_id').eq('vessel_id',vid);return error?null:(data??[]).map(c=>c.user_id).filter(id=>id!==user.id);},
           filePaths:async()=>{
             const paths:string[]=[];
-            for(let from=0;;from+=1000) {
-              const {data,error}=await admin.from('attachments').select('path').eq('vessel_id',vid).order('id').range(from,from+999);
-              if(error) return null;
-              paths.push(...(data??[]).map(r=>r.path));
-              if(!data || data.length<1000) break;
+            for(const table of ['attachments','damage_reports'] as const) {
+              let from=0;
+              while(true) {
+                const column=table==='attachments'?'path':'photo_paths';
+                const {data,error}=await admin.from(table).select(`id,${column}`).eq('vessel_id',vid).order('id').range(from,from+999);
+                if(error) return null;
+                if(!data?.length) break;
+                for(const row of data) {
+                  const values=table==='attachments'?[(row as unknown as {path:string}).path]:(row as unknown as {photo_paths:string[]}).photo_paths;
+                  for(const path of values??[]) if(path.startsWith(`${vid}/`)) paths.push(path);
+                }
+                from+=data.length;
+              }
             }
-            const {data:reports,error}=await admin.from('damage_reports').select('photo_paths').eq('vessel_id',vid);
-            if(error) return null;
-            return [...paths,...(reports??[]).flatMap(r=>r.photo_paths??[])];
+            return [...new Set(paths)];
           },
           // One transaction: stores, lockers and boxes are cleared in dependency order or nothing is removed.
           deleteData:async()=>{const {error}=await admin.rpc('delete_vessel_data',{vid});return !error;},

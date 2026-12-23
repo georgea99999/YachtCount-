@@ -1,3 +1,5 @@
+import { printTypographyCss } from '@/lib/typography';
+
 export interface StockTakeLine { itemId?: string; name: string; box: string; expected: number; counted: number }
 export interface StockTakeRecord { id?: string; countedBy?: string | null; startedAt: string; finishedAt: string; lines: StockTakeLine[] }
 
@@ -15,7 +17,8 @@ export function openStockTakePdf(rec: StockTakeRecord, vesselName = '') {
     return `<tr${d ? ' class="diff"' : ''}><td>${esc(l.box)}</td><td>${esc(l.name)}</td><td>${l.expected}</td><td>${l.counted}</td><td>${d > 0 ? '+' + d : d || '–'}</td></tr>`;
   }).join('');
   const html = `<!DOCTYPE html><html><head><title>Stock Take - ${esc(date)}</title><style>
-body{font-family:Arial,sans-serif;padding:40px;padding-top:70px;color:#152238}h1{margin-bottom:4px}.meta{color:#666;margin-bottom:24px}
+${printTypographyCss}
+body{padding:40px;padding-top:70px;color:#152238}h1{margin-bottom:4px}.meta{color:#666;margin-bottom:24px}
 table{width:100%;border-collapse:collapse}th{background:#5f8b9a;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #ddd}
 tr.diff td{background:#fff4e5;font-weight:600}.nav{position:fixed;top:0;left:0;right:0;background:#152238;color:#fff;padding:12px 24px;display:flex;justify-content:space-between}
 .nav button{padding:8px 18px;border:none;border-radius:6px;font-weight:600;cursor:pointer;background:#5f8b9a;color:#fff;margin-left:8px}@media print{.nav{display:none}body{padding-top:40px}}

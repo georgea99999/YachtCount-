@@ -1,5 +1,6 @@
 import { useEditAutosave, SaveResult } from '@/hooks/useEditAutosave';
 import EditSaveStatus from '@/components/EditSaveStatus';
+import { printTypographyCss } from '@/lib/typography';
 import { useMemo, useRef, useState } from 'react';
 import Attachments from '@/components/Attachments';
 import {
@@ -159,8 +160,9 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
       <head>
         <title>Deck Order - ${currentDate}</title>
         <style>
+          ${printTypographyCss}
           * { box-sizing: border-box; }
-          body { font-family: Arial, sans-serif; padding: 20px; margin: 0; }
+          body { padding: 20px; margin: 0; }
           h1 { color: #1a365d; margin-bottom: 5px; font-size: 20px; }
           .date { color: #666; margin-bottom: 20px; font-size: 13px; }
           table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: fixed; }

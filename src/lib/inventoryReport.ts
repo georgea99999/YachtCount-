@@ -1,4 +1,5 @@
 import { StockItem } from '@/types/inventory';
+import { printTypographyCss } from '@/lib/typography';
 import { sortInventoryItems, sortBoxNames } from '@/lib/inventorySort';
 import { isLowStock } from '@/lib/lowStock';
 import { InventoryLocker, InventoryBox, orderedBoxNames } from '@/lib/inventoryStores';
@@ -25,8 +26,9 @@ export function buildInventoryReportHtml(items: StockItem[], storeName = '', ves
   }).join('');
   const title = `Stock Take${storeName ? ' – ' + esc(storeName) : ''}`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>
+${printTypographyCss}
 @page{size:A4;margin:10mm}*{box-sizing:border-box}
-body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;color:#152238;margin:0;padding:64px 24px 24px;font-size:10.5px}
+body{color:#152238;margin:0;padding:64px 24px 24px;font-size:10.5px}
 .nav{position:fixed;top:0;left:0;right:0;background:#152238;color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;z-index:9}
 .nav button{padding:7px 16px;border:0;border-radius:6px;font-weight:600;cursor:pointer;margin-left:8px;background:#5f8b9a;color:#fff}.nav .x{background:#e2e8f0;color:#152238}
 .hd{border-bottom:3px solid #152238;padding-bottom:8px}

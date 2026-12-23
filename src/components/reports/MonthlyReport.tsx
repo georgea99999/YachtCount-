@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { printTypographyCss } from '@/lib/typography';
 import { Download, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { UsageEntry } from '@/types/inventory';
@@ -51,7 +52,8 @@ const MonthlyReport = ({ availableMonths, getMonthlyUsage, usageHistory = [] }: 
       <head>
         <title>Monthly Usage Report - ${formatMonth(selectedMonth)}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 40px; }
+          ${printTypographyCss}
+          body { padding: 40px; }
           h1 { color: #1a365d; margin-bottom: 5px; }
           .date { color: #666; margin-bottom: 30px; }
           table { width: 100%; border-collapse: collapse; margin-top: 20px; }

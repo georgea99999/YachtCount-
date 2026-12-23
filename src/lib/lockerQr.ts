@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { printTypographyCss } from '@/lib/typography';
 import { InventoryLocker, InventoryStore, sortLocations } from './inventoryStores';
 
 export const lockerLink = (storeId: string, lockerId: string) => {
@@ -47,7 +48,8 @@ export async function lockerLabelSheetHtml(store: InventoryStore, lockers: Inven
     pages.push(`<section class="qr-sheet">${labels.slice(index, index + 4).join('')}</section>`);
   }
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(store.name)} - Locker QR labels</title><style>
-    * { box-sizing: border-box; } body { margin: 0; background: #eef0f3; color: #152238; font-family: Arial, sans-serif; }
+    ${printTypographyCss}
+    * { box-sizing: border-box; } body { margin: 0; background: #eef0f3; color: #152238; }
     .print-tools { padding: 16px; text-align: center; } .print-tools button { padding: 12px 24px; cursor: pointer; font: inherit; }
     .qr-sheet { width: 186mm; margin: 10mm auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6mm; }
     .qr-label { height: 126mm; padding: 5mm; background: white; border: 1px dashed #9ba5b4; text-align: center; break-inside: avoid; overflow-wrap: anywhere; }

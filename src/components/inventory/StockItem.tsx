@@ -272,7 +272,7 @@ const StockItemRow = ({
 
   return (
     <div
-      className="border-b border-border last:border-b-0"
+      className="border-b border-border/60 last:border-b-0"
     >
       <MobileSwipeActions
         itemName={item.name}
@@ -294,9 +294,9 @@ const StockItemRow = ({
           aria-pressed={!!isSelected}
           onClick={() => onSelect?.(item.id)}
           title="Send to Deck Order"
-          className="w-8 h-8 rounded-full bg-muted flex-shrink-0 hover:bg-muted-foreground/20 transition-colors"
+          className={cn("h-8 w-8 flex-shrink-0 rounded-full border border-border/60 bg-background text-muted-foreground shadow-sm transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary active:scale-95 motion-reduce:transform-none", isSelected && "border-primary/30 bg-primary/10 text-primary")}
         >
-          <NotebookPen className="w-4 h-4 text-muted-foreground" />
+          <NotebookPen className="h-4 w-4" />
         </Button>
         
         {/* Name & Box */}
@@ -305,7 +305,7 @@ const StockItemRow = ({
         >
           <div className="flex items-center gap-1 flex-wrap">
             <p className="text-sm text-foreground break-words">
-              <ProductName item={item} />
+              <ProductName item={item} badges />
             </p>
             {item.quantity === 0 && (
               <span
@@ -316,7 +316,7 @@ const StockItemRow = ({
               </span>
             )}
             {showBox && item.box && (
-              <span className="flex-shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="max-w-full break-words rounded-md border border-border/60 bg-secondary/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                 {(()=>{const b=storeBoxes.find(x=>x.name===item.box);const st=stores.find(x=>x.id===b?.store_id)?.name;return st?`${st} · ${item.box}`:item.box;})()}
               </span>
             )}
@@ -324,10 +324,10 @@ const StockItemRow = ({
         </div>
         
         {/* Quantity stepper */}
-        <div className="flex h-8 flex-shrink-0 items-center gap-0.5 rounded-full bg-muted/60 p-0.5">
+        <div className="flex h-9 flex-shrink-0 items-center gap-0.5 rounded-full border border-border/80 bg-muted/40 p-0.5 shadow-sm transition-colors focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10">
           <button
             type="button"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
             title="Decrease quantity"
             aria-label={`Decrease ${item.name} quantity`}
             onClick={() => onUpdateQuantity(item.id, -1)}
@@ -342,11 +342,11 @@ const StockItemRow = ({
             onChange={(e) => onUpdateQuantityDirect(item.id, parseInt(e.target.value.replace(/\D/g, '')) || 0)}
             title={low ? `At or below minimum stock (${minQuantity})` : undefined}
             aria-label={`${item.name} quantity`}
-            className="h-7 w-10 rounded-full bg-transparent text-center text-sm font-semibold tabular-nums text-foreground focus:outline-none focus:bg-background"
+            className="h-7 w-10 rounded-full bg-transparent text-center text-sm font-semibold tabular-nums text-foreground focus:outline-none focus:bg-background focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button
             type="button"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none"
             title="Increase quantity"
             aria-label={`Increase ${item.name} quantity`}
             onClick={() => onUpdateQuantity(item.id, 1)}
@@ -358,7 +358,7 @@ const StockItemRow = ({
         {/* Desktop row actions */}
         <div className="hidden md:flex flex-shrink-0 items-center ml-2">
           <Button title="Edit, history and minimum stock" aria-label={`Manage ${item.name}`} variant="ghost" size="icon"
-            className="h-8 w-8 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" onClick={openDetails}>
+            className="h-8 w-8 rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 motion-reduce:transform-none" onClick={openDetails}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </div>

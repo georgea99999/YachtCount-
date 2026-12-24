@@ -161,7 +161,7 @@
 
   /* Inventory row hover */
   .inventory-row {
-    @apply transition-all duration-200 hover:bg-muted/50;
+    @apply transition-colors duration-200 hover:bg-muted/40 focus-within:bg-muted/20 motion-reduce:transition-none;
   }
 
   /* Tab active indicator */

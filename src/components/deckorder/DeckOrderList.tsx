@@ -10,6 +10,8 @@ import {
   Layers,
   Link2,
   ListChecks,
+  Package,
+  Pencil,
   Plus,
   Trash2,
   XCircle,
@@ -17,7 +19,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -287,36 +288,31 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
   return (
     <div className="flex flex-col h-full w-full">
       {/* Page title */}
-      <div className="px-4 pt-5 pb-1 hidden md:flex items-end justify-between">
+      <div className="px-4 pt-3 pb-1 hidden md:flex items-end justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Ordering</p>
-          <h1 className="text-2xl font-bold text-foreground">Deck Order</h1>
+          <h1 className="text-xl font-bold text-foreground">Deck Order</h1>
         </div>
         <p className="text-xs text-muted-foreground">
           {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-3 gap-3 p-4 pb-2">
+      <section aria-label="Deck Order summary and actions" className="stock-control-panel mx-4 mb-3 mt-2 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+      {/* Compact order summary */}
+      <div className="grid grid-cols-3 gap-2 p-2.5 sm:p-3">
         {stats.map(({ label, value, icon: Icon }) => (
-          <Card key={label} className="relative overflow-hidden border-border shadow-sm">
-            <div className="absolute inset-y-0 left-0 w-1 bg-accent" />
-            <CardContent className="p-3 md:p-4 md:pl-5 flex items-center justify-center md:justify-between gap-2">
-              <div className="min-w-0 flex-1 text-center md:text-left">
-                <p className="text-2xl font-bold leading-none text-foreground">{value}</p>
-                <p className="mt-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-              </div>
-              <div className="hidden md:flex rounded-full p-2 bg-secondary text-primary dark:text-primary-foreground">
-                <Icon className="h-4 w-4" />
-              </div>
-            </CardContent>
-          </Card>
+          <div key={label} className="min-w-0 rounded-lg border border-border/80 bg-background/60 px-2.5 py-2 sm:px-3">
+            <div className="flex items-center justify-between gap-2">
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent"><Icon className="h-3.5 w-3.5" /></span>
+              <p className="truncate text-lg font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-xl">{value}</p>
+            </div>
+            <p className="mt-1.5 text-[10px] font-medium text-muted-foreground sm:text-xs">{label}</p>
+          </div>
         ))}
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-2 px-4 py-2">
+      <div className="flex items-center gap-2 border-t border-border/70 bg-muted/30 px-2.5 py-2 sm:px-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="gap-1">
@@ -338,7 +334,7 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
         {canDelete && items.length > 0 && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground hover:text-destructive" title="Clear all items">
+              <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground hover:text-destructive" title="Clear all items" aria-label="Clear all items">
                 <XCircle className="h-4 w-4" /><span className="hidden sm:inline">Clear</span>
               </Button>
             </AlertDialogTrigger>
@@ -359,20 +355,22 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
           </AlertDialog>
         )}
 
-        <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground" onClick={handleDownloadPDF} title="Export as PDF">
+        <Button variant="outline" size="sm" className="gap-1.5 bg-card" onClick={handleDownloadPDF} title="Export as PDF" aria-label="Export as PDF">
           <Download className="h-4 w-4" /><span className="hidden sm:inline">PDF</span>
         </Button>
       </div>
+      </section>
 
       <div className="mx-4 mb-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         {/* Table Header */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground border-b">
-          <div className="flex-1 min-w-0">PRODUCT</div>
-          <div className="w-auto min-w-[3rem] shrink-0 text-right">QTY</div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-muted/30 px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground md:grid-cols-[minmax(0,1fr)_minmax(140px,220px)_100px] md:px-4">
+          <div className="min-w-0">Product</div>
+          <div className="hidden md:block">Supplier</div>
+          <div className="text-right">Qty</div>
         </div>
 
         {/* Items List */}
-        <div className="flex-1 overflow-auto bg-card">
+        <div className="flex-1 overflow-auto bg-muted/20">
           {visibleItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-4 rounded-full bg-secondary p-4 text-primary dark:text-primary-foreground">
@@ -387,7 +385,7 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
               </Button>
             </div>
           ) : (
-            <div className="divide-y">
+            <div className="space-y-2 p-2 pb-24 sm:p-3 sm:pb-24">
               {visibleItems.map((item) => {
                 const href = supplierUrl(item.link);
                 return (
@@ -396,28 +394,35 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
                     role="button"
                     tabIndex={0}
                     aria-label={`Open ${item.productName}`}
-                    className="flex items-center gap-3 px-3 py-3 hover:bg-muted/50 cursor-pointer focus-visible:outline-none focus-visible:bg-muted/50"
+                    className="group grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-border/80 bg-card px-3 py-3 shadow-sm transition-colors hover:border-accent/30 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:grid-cols-[minmax(0,1fr)_minmax(140px,220px)_100px]"
                     onClick={() => openEdit(item)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(item); } }}
                   >
-                    <div className="flex flex-1 min-w-0 items-center gap-1">
-                      <p className="min-w-0 truncate text-sm text-foreground">
-                        <span className="font-bold">{item.productName}</span>
-                        {(item.colour || item.size) && (
-                          <span className="font-normal text-muted-foreground">
-                            {item.colour ? ` · ${item.colour}` : ''}{item.size ? ` (${item.size})` : ''}
-                          </span>
-                        )}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span aria-hidden="true" className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-secondary/60 text-accent md:flex"><Package className="h-4 w-4" /></span>
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-semibold leading-snug text-foreground">{item.productName}</p>
+                        {(item.colour || item.size) && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {item.colour && <span className="rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[11px] leading-tight text-muted-foreground">{item.colour}</span>}
+                          {item.size && <span className="rounded-md border border-border/60 bg-muted/50 px-1.5 py-0.5 text-[11px] leading-tight text-muted-foreground">{item.size}</span>}
+                        </div>}
+                      </div>
+                    </div>
+                    <div className="col-start-1 row-start-2 min-w-0 md:col-start-2 md:row-start-1">
                       {href && (
-                        <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-accent">
+                        <Button asChild variant="outline" size="sm" className="h-8 max-w-full gap-1.5 rounded-full border-accent/15 bg-accent/5 px-2.5 text-xs font-medium text-foreground hover:bg-accent/10 hover:text-foreground">
                           <a href={href} target="_blank" rel="noopener noreferrer" title="Open supplier link" aria-label={`Open supplier link for ${item.productName}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <Link2 className="h-3.5 w-3.5 shrink-0 text-accent" />
+                            <span className="truncate">{new URL(href).hostname.replace(/^www\./, '')}</span>
+                            <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
                           </a>
                         </Button>
                       )}
                     </div>
-                    <span className="w-auto min-w-[3rem] shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums text-foreground">{item.quantity}</span>
+                    <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
+                      <span className="max-w-[7rem] break-words rounded-lg border border-border/70 bg-secondary/50 px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-foreground">{item.quantity}</span>
+                      <Pencil aria-hidden="true" className="hidden h-3 w-3 shrink-0 text-muted-foreground/50 group-hover:text-accent md:block" />
+                    </div>
                   </div>
                 );
               })}

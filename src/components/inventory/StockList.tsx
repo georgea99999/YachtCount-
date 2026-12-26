@@ -205,20 +205,23 @@ const StockList = ({
         </p>
       </div>
 
-      {hierarchy && <div className="px-4 pt-2 flex items-center gap-2">
-        <div className="min-w-0 flex-1"><Select value={selectedStore} onValueChange={v => onStoreChange?.(v)}><SelectTrigger aria-label="Inventory store" className="[&>span]:truncate"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
-        {hierarchy.lockers.some(l=>l.store_id===selectedStore) && <div className="min-w-0 flex-1"><Select value={selectedLocker||'all-lockers'} onValueChange={v=>onLockerChange?.(v==='all-lockers'?'':v)}><SelectTrigger aria-label="Inventory locker" className="[&>span]:truncate"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{hierarchy.lockers.filter(l=>l.store_id===selectedStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>}
-        {canManageStores && <Button variant="outline" size="icon" className="shrink-0" aria-label="Manage locations" title="Manage locations" onClick={()=>setManageStoresOpen(true)}><Settings2 className="h-4 w-4" /></Button>}
+      <section aria-label="Stock Take controls" className="stock-control-panel mx-4 mb-3 mt-2 shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+      {hierarchy && <div className="flex items-end gap-2 px-2.5 pt-2.5 sm:px-3">
+        <div className="min-w-0 flex-1"><span aria-hidden="true" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Store</span><Select value={selectedStore} onValueChange={v => onStoreChange?.(v)}><SelectTrigger aria-label="Inventory store" className="h-9 bg-background/70 shadow-none [&>span]:truncate"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{hierarchy.stores.map(store=><SelectItem key={store.id} value={store.id}>{store.name}</SelectItem>)}</SelectContent></Select></div>
+        {hierarchy.lockers.some(l=>l.store_id===selectedStore) && <div className="min-w-0 flex-1"><span aria-hidden="true" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Locker</span><Select value={selectedLocker||'all-lockers'} onValueChange={v=>onLockerChange?.(v==='all-lockers'?'':v)}><SelectTrigger aria-label="Inventory locker" className="h-9 bg-background/70 shadow-none [&>span]:truncate"><SelectValue placeholder="Choose locker"/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{hierarchy.lockers.filter(l=>l.store_id===selectedStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select></div>}
+        {canManageStores && <Button variant="outline" size="icon" className="h-9 w-9 shrink-0 bg-background/70 shadow-none" aria-label="Manage locations" title="Manage locations" onClick={()=>setManageStoresOpen(true)}><Settings2 className="h-4 w-4" /></Button>}
       </div>}
-      {/* Compact metrics retain the existing alert filters. */}
-      <div className="mx-4 my-2 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card">
+      {/* Compact telemetry cards retain the existing alert filters. */}
+      <div className="grid grid-cols-4 gap-1.5 p-2.5 sm:gap-2 sm:p-3">
         {stats.map(({ label, value, icon: Icon, alert, warn }) => {
           const isOos = label === 'Out of stock';
           const isLow = label === 'Min stock alert';
           const active = (isOos && outOfStockOnly) || (isLow && lowStockOnly);
-          const content = <><span className="flex items-center justify-center gap-1.5"><Icon className="hidden h-3.5 w-3.5 sm:block" /><span className="text-sm font-semibold tabular-nums">{value}</span></span><span className="text-[10px] leading-tight sm:text-xs">{isLow ? 'Min stock' : label}</span></>;
-          const className = `flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 py-1.5 sm:flex-row sm:gap-2 sm:py-2 ${active ? (isLow ? 'bg-warning/15 ring-1 ring-inset ring-warning' : 'bg-destructive/10 ring-1 ring-inset ring-destructive') : ''} ${alert ? 'text-destructive' : warn || isLow ? 'text-warning' : 'text-muted-foreground'}`;
-          return isOos || isLow ? <button key={label} type="button" aria-label={`${label}: ${value}`} aria-pressed={active} title={active ? 'Show all items' : isOos ? 'Show only out of stock items' : 'Show items at or below their minimum stock'} className={`${className} transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`} onClick={() => {
+          const tone = alert ? 'text-destructive' : warn || isLow ? 'text-warning' : 'text-foreground';
+          const iconTone = alert ? 'bg-destructive/10 text-destructive' : isLow ? 'bg-warning/10 text-warning' : 'bg-accent/10 text-accent';
+          const content = <><span className="flex w-full items-center justify-between gap-1"><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md sm:h-7 sm:w-7 ${iconTone}`}><Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span><span className="truncate text-base font-bold leading-none tracking-tight tabular-nums sm:text-xl">{value}</span></span><span className={`mt-1.5 block text-[9px] font-medium leading-tight sm:text-xs ${isLow || isOos ? '' : 'text-muted-foreground'}`}>{isLow ? 'Min stock' : label}</span></>;
+          const className = `min-w-0 rounded-lg border px-2 py-2 text-left sm:px-3 ${tone} ${active ? (isLow ? 'border-warning/60 bg-warning/10 ring-2 ring-warning/15' : 'border-destructive/60 bg-destructive/10 ring-2 ring-destructive/15') : isOos ? 'border-destructive/20 bg-destructive/5' : isLow ? 'border-warning/20 bg-warning/5' : 'border-border/80 bg-background/60'}`;
+          return isOos || isLow ? <button key={label} type="button" aria-label={`${label}: ${value}`} aria-pressed={active} title={active ? 'Show all items' : isOos ? 'Show only out of stock items' : 'Show items at or below their minimum stock'} className={`${className} transition-colors hover:border-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none`} onClick={() => {
             if (isOos) { setLowStockOnly(false); setOutOfStockOnly(v => !v); }
             if (isLow) { setOutOfStockOnly(false); setLowStockOnly(v => !v); }
           }}>{content}</button> : <div key={label} className={className}>{content}</div>;
@@ -226,25 +229,25 @@ const StockList = ({
       </div>
 
       {outOfStockOnly && (
-        <div className="mx-4 mb-1 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+        <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
           <span className="flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5" />Showing out of stock items across all boxes</span>
           <button type="button" onClick={() => setOutOfStockOnly(false)} className="underline">Clear filter</button>
         </div>
       )}
 
       {lowStockOnly && (
-        <div className="mx-4 mb-1 flex items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+        <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
           <span className="flex items-center gap-1.5"><BellRing className="h-3.5 w-3.5" />Showing items at or below their minimum stock</span>
           <button type="button" onClick={() => setLowStockOnly(false)} className="underline">Clear filter</button>
         </div>
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/30 px-2.5 py-2 sm:px-3">
         {allBoxNames.length > 0 && <div className="w-full min-w-0 md:w-auto md:flex-1"><BoxPicker label="Select box" value={activeBox || 'All boxes'} options={['All boxes',...allBoxNames]} onChange={v=>{setOutOfStockOnly(false);setLowStockOnly(false);onBoxChange(v==='All boxes'?'all':v);}} /></div>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-1">
+            <Button variant="outline" size="sm" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm">
               <ArrowUpDown className="h-4 w-4" />
               Sort
             </Button>
@@ -271,19 +274,20 @@ const StockList = ({
         </DropdownMenu>
 
         <div className="flex-1 md:hidden" />
-        <Button size="sm" className="gap-1" onClick={() => setStockTakeOpen(true)} title="Start a guided stock take">
+        <Button size="sm" className="gap-1 px-2 text-xs sm:px-3 sm:text-sm" onClick={() => setStockTakeOpen(true)} title="Start a guided stock take">
           <ClipboardCheck className="h-4 w-4" /><span>Start Count</span>
         </Button>
         <div className="inline-flex h-9 items-center overflow-hidden rounded-md border border-input bg-background shadow-sm">
-          <button type="button" className="flex h-full items-center gap-1 px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground" onClick={() => setImportOpen(true)} title="Import from CSV" aria-label="Import from CSV">
+          <button type="button" className="flex h-full items-center gap-1 px-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground sm:px-3" onClick={() => setImportOpen(true)} title="Import from CSV" aria-label="Import from CSV">
             <Upload className="h-4 w-4" /><span className="hidden sm:inline">Import</span>
           </button>
           <div className="h-5 w-px bg-border" />
-          <button type="button" className="flex h-full items-center gap-1 px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground" onClick={handleExportPDF} title="Export as PDF" aria-label="Export as PDF">
+          <button type="button" className="flex h-full items-center gap-1 px-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground sm:px-3" onClick={handleExportPDF} title="Export as PDF" aria-label="Export as PDF">
             <Download className="h-4 w-4" /><span className="hidden sm:inline">Export</span>
           </button>
         </div>
       </div>
+      </section>
 
       <div className="mx-4 mb-4 flex flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       {/* Items List */}

@@ -218,8 +218,9 @@ const DueBadge = ({ date, done }: { date?: string; done?: boolean }) => {
   const d = new Date(date + 'T00:00:00');
   const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
   const label = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const tone = done ? 'bg-muted text-muted-foreground' : diff < 0 ? 'bg-destructive/10 text-destructive' : diff <= 2 ? 'bg-accent/15 text-accent' : 'bg-muted text-muted-foreground';
-  return <span className={cn("inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold", tone)} title={diff < 0 && !done ? 'Overdue' : 'Due date'}><CalendarDays className="h-3 w-3" />{label}</span>;
+  const overdue = diff < 0 && !done;
+  const tone = done ? 'border-border bg-muted/50 text-muted-foreground' : overdue ? 'border-destructive/20 bg-destructive/10 text-destructive' : diff <= 2 ? 'border-accent/20 bg-accent/10 text-accent' : 'border-border bg-muted/50 text-muted-foreground';
+  return <span className={cn("inline-flex items-center gap-1.5 border px-2 py-1 rounded-md text-[11px] font-semibold", tone)} title={`Due ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`}><CalendarDays aria-hidden="true" className="h-3 w-3" />{overdue && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}{overdue ? `Overdue · ${label}` : label}</span>;
 };
 
 const TaskRow = ({ task, archived = false, onToggle, onStar, onOpen, onCheck, onDelete, onRestore }: TaskRowProps) => {
@@ -228,7 +229,7 @@ const TaskRow = ({ task, archived = false, onToggle, onStar, onOpen, onCheck, on
   const overflow = assignees.length - visible.length;
 
   return (
-    <div className="bg-card text-card-foreground rounded-xl border border-border shadow-sm overflow-hidden">
+    <div className="bg-card text-card-foreground rounded-xl border border-border/80 shadow-sm overflow-hidden transition-colors hover:border-accent/30 focus-within:border-accent/30 motion-reduce:transition-none">
       <MobileSwipeActions itemName={task.text} disabled={archived} canDelete={!archived} onDelete={onDelete} swipeFromButtons className="bg-card">
       <div className="group flex items-start gap-3 px-4 py-3.5">
         {!archived && <button onClick={onToggle} className="shrink-0 self-start -mt-0.5" aria-label="Toggle complete">
@@ -243,7 +244,7 @@ const TaskRow = ({ task, archived = false, onToggle, onStar, onOpen, onCheck, on
           <button onClick={onOpen} disabled={archived} className="grid w-full grid-cols-1 text-left md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-3">
             <div
               className={cn(
-                "order-1 min-w-0 text-sm font-medium break-words md:self-center",
+                "order-1 min-w-0 text-sm font-semibold leading-snug break-words md:self-center",
                 task.completed && "line-through text-muted-foreground"
               )}
             >
@@ -259,13 +260,13 @@ const TaskRow = ({ task, archived = false, onToggle, onStar, onOpen, onCheck, on
                 <DueBadge date={task.dueDate} done={task.completed} />
                 <ChecklistBadge items={task.checklist} />
                 {visible.map(a => (
-                  <span key={a} className="inline-flex min-w-0 items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent break-words [overflow-wrap:anywhere]">
-                    <User className="h-2.5 w-2.5 shrink-0" />
-                    {a}
+                  <span key={a} title={`Assigned to ${a}`} className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/30 py-0.5 pl-0.5 pr-2 text-[11px] font-medium text-foreground">
+                    <span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[10px] font-bold uppercase text-accent">{a.trim().split(/\s+/).filter(Boolean).map((part, index, parts) => index === 0 || index === parts.length - 1 ? part[0] : '').join('').slice(0, 2)}</span>
+                    <span className="truncate">{a}</span>
                   </span>
                 ))}
                 {overflow > 0 && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent">
+                  <span title={assignees.slice(2).join(', ')} aria-label={`Also assigned to ${assignees.slice(2).join(', ')}`} className="inline-flex h-7 min-w-7 items-center justify-center px-1.5 rounded-full border border-border bg-muted text-[11px] font-semibold text-muted-foreground">
                     +{overflow}
                   </span>
                 )}
@@ -633,8 +634,11 @@ const ChecklistBadge = ({ items }: { items?: ChecklistItem[] }) => {
   if (!items || items.length === 0) return null;
   const done = items.filter(i => i.done).length;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold", done === items.length ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground")} aria-label={`Checklist ${done} of ${items.length} done`}>
-      <ListChecks className="h-3 w-3" />{done}/{items.length}
+    <span className={cn("inline-flex flex-col gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold", done === items.length ? "border-accent/20 bg-accent/10 text-accent" : "border-border bg-muted/40 text-muted-foreground")}>
+      <span className="inline-flex items-center gap-1.5"><ListChecks aria-hidden="true" className="h-3 w-3" /><span className="tabular-nums">{done}/{items.length}</span></span>
+      <span role="progressbar" aria-label={`Checklist ${done} of ${items.length} done`} aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} className="h-[3px] w-full min-w-10 overflow-hidden rounded-full bg-accent/15">
+        <span className="block h-full rounded-full bg-accent transition-[width] motion-reduce:transition-none" style={{ width: `${done / items.length * 100}%` }} />
+      </span>
     </span>
   );
 };

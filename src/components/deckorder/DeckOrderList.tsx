@@ -10,8 +10,6 @@ import {
   Layers,
   Link2,
   ListChecks,
-  Package,
-  Pencil,
   Plus,
   Trash2,
   XCircle,
@@ -399,7 +397,6 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(item); } }}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span aria-hidden="true" className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-secondary/60 text-accent md:flex"><Package className="h-4 w-4" /></span>
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold leading-snug text-foreground">{item.productName}</p>
                         {(item.colour || item.size) && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -421,7 +418,6 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
                     </div>
                     <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
                       <span className="max-w-[7rem] break-words rounded-lg border border-border/70 bg-secondary/50 px-2.5 py-1.5 text-center text-sm font-semibold tabular-nums text-foreground">{item.quantity}</span>
-                      <Pencil aria-hidden="true" className="hidden h-3 w-3 shrink-0 text-muted-foreground/50 group-hover:text-accent md:block" />
                     </div>
                   </div>
                 );

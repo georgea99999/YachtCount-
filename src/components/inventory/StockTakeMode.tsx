@@ -3,7 +3,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ProductName from './ProductName';
 import { stockProductLabel } from '@/lib/stockProduct';
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, History, ListChecks } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ClipboardCheck, FileText, History, ListChecks, Minus, Plus } from 'lucide-react';
+import { steppedCount, untouchedCountItems } from '@/lib/guidedCount';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -116,13 +117,15 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg w-[calc(100vw-1rem)] md:w-[calc(100vw-2rem)] md:max-w-[900px] max-h-[92vh] flex flex-col gap-3 p-4">
+      <DialogContent aria-describedby={undefined} className="max-w-lg w-[calc(100vw-1rem)] md:w-[calc(100vw-2rem)] md:max-w-[900px] max-h-[92dvh] flex flex-col gap-2 sm:gap-3 p-4">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-primary" />{view === 'lockers' ? 'Locker status' : 'Stock Take Mode'}</DialogTitle>
         </DialogHeader>
 
-        {view === 'count' && stores.length > 0 && <Select value={countStore} onValueChange={v=>changeLocation(v,'')}><SelectTrigger aria-label="Count store"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
-        {view==='count'&&lockers.some(l=>l.store_id===countStore)&&<Select value={countLocker||'all-lockers'} onValueChange={v=>changeLocation(countStore,v==='all-lockers'?'':v)}><SelectTrigger aria-label="Count locker"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{lockers.filter(l=>l.store_id===countStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>}
+        {view === 'count' && <div className="grid grid-cols-2 gap-2">
+        {stores.length > 0 && <Select value={countStore} onValueChange={v=>changeLocation(v,'')}><SelectTrigger aria-label="Count store" className="min-w-0 [&>span]:truncate"><SelectValue placeholder="Choose store" /></SelectTrigger><SelectContent>{stores.map(s=><SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select>}
+        {lockers.some(l=>l.store_id===countStore)&&<Select value={countLocker||'all-lockers'} onValueChange={v=>changeLocation(countStore,v==='all-lockers'?'':v)}><SelectTrigger aria-label="Count locker" className="min-w-0 [&>span]:truncate"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all-lockers">All lockers</SelectItem>{lockers.filter(l=>l.store_id===countStore).map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>}
+        </div>}
         {view === 'count' && (
           total === 0 ? <><p className="text-sm text-muted-foreground py-6 text-center">Add items before starting a stock take.</p><Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 self-start"><ListChecks className="h-4 w-4" />Locker status</Button>{sessionDone > 0 && <Button disabled={saving} onClick={finish}>Finish stock take</Button>}</> : <>
             <div className="space-y-1">
@@ -137,21 +140,30 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
               </div>
               <Button variant="outline" size="icon" className="h-10 w-10" disabled={boxIndex >= boxes.length - 1} onClick={() => setBoxIndex(i => i + 1)} aria-label="Next box" title="Next box"><ChevronRight className="h-5 w-5" /></Button>
             </div>
-            <div className="flex-1 overflow-auto -mx-1 px-1 divide-y divide-border border rounded-md">
+            <Button variant="outline" className="min-h-11 gap-2" disabled={untouchedCountItems(boxItems, counted, drafts).length === 0}
+              onClick={() => untouchedCountItems(boxItems, counted, drafts).forEach(item => record(item, expected[item.id] ?? item.quantity))}>
+              <ClipboardCheck className="h-4 w-4" />Confirm all expected
+            </Button>
+            <p className="text-xs text-muted-foreground">Untouched items only. Entered counts are kept.</p>
+            <div className="min-h-0 flex-1 overflow-auto -mx-1 px-1 divide-y divide-border border rounded-md">
               {boxItems.map(item => {
                 const isDone = counted[item.id] !== undefined;
                 const exp = expected[item.id] ?? item.quantity;
                 return (
-                  <div key={item.id} className={cn('flex items-center gap-2 p-2', isDone && 'bg-primary/5')}>
-                    <div className="flex-1 min-w-0">
+                  <div key={item.id} className={cn('flex flex-wrap items-center gap-2 p-2', isDone && 'bg-primary/5')}>
+                    <div className="flex-1 min-w-0 max-[380px]:basis-full max-[380px]:flex-none">
                       <p><ProductName item={item} /></p>
                       <p className="text-xs text-muted-foreground">Expected {exp}{isDone && counted[item.id] !== exp && <span className="ml-1 font-semibold text-destructive">→ {counted[item.id]}</span>}</p>
                     </div>
+                    <div className="flex items-center gap-1 rounded-lg border bg-background p-1">
+                    <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Decrease ${item.name} count`} onClick={() => record(item, steppedCount(drafts[item.id], counted[item.id], exp, -1))}><Minus className="h-4 w-4" /></Button>
                     <Input type="number" inputMode="numeric" min={0} placeholder="Count" aria-label={`Counted ${item.name}`}
-                      className="w-20 h-10 px-1 text-center" value={drafts[item.id] ?? ''}
+                      className="w-14 h-11 px-1 text-center border-0 shadow-none" value={drafts[item.id] ?? ''}
                       onChange={e => setDrafts(d => ({ ...d, [item.id]: e.target.value }))}
                       onBlur={() => commitDraft(item)} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-                    <Button variant={isDone ? 'default' : 'outline'} size="icon" className="h-10 w-10 flex-shrink-0"
+                    <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Increase ${item.name} count`} onClick={() => record(item, steppedCount(drafts[item.id], counted[item.id], exp, 1))}><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <Button variant={isDone ? 'default' : 'outline'} size="icon" className="h-11 w-11 flex-shrink-0"
                       title="Confirm count (blank = expected)" aria-label={`Confirm ${item.name} count`} onClick={() => { const raw = drafts[item.id]; const n = Number(raw); record(item, raw !== undefined && raw.trim() !== '' && Number.isFinite(n) ? n : exp); }}>
                       <Check className="h-4 w-4" />
                     </Button>
@@ -159,13 +171,13 @@ const StockTakeMode = ({ open, onOpenChange, items: sourceItems, stores=[], lock
                 );
               })}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" onClick={loadHistory} className="gap-1"><History className="h-4 w-4" />Past</Button>
-              <Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1"><ListChecks className="h-4 w-4" />Locker status</Button>
+            <div className="flex flex-wrap gap-1 sm:gap-2">
+              <Button variant="ghost" size="sm" onClick={loadHistory} className="gap-1 px-2 text-xs sm:text-sm"><History className="h-4 w-4" />Past</Button>
+              <Button variant="ghost" size="sm" onClick={loadLockerStatus} className="gap-1 px-2 text-xs sm:text-sm"><ListChecks className="h-4 w-4" />Locker status</Button>
               <div className="flex-1" />
               {boxIndex < boxes.length - 1
-                ? <Button onClick={() => setBoxIndex(i => i + 1)}>Next box</Button>
-                : <Button disabled={saving} onClick={finish}>{saving ? 'Saving…' : 'Finish stock take'}</Button>}
+                ? <Button className="px-2 text-xs sm:px-4 sm:text-sm" onClick={() => setBoxIndex(i => i + 1)}>Next box</Button>
+                : <Button className="px-2 text-xs sm:px-4 sm:text-sm" disabled={saving} onClick={finish}>{saving ? 'Saving…' : 'Finish stock take'}</Button>}
             </div>
             {boxIndex < boxes.length - 1 && sessionDone > 0 && <Button disabled={saving} variant="link" size="sm" className="self-center h-auto p-0" onClick={finish}>Finish now</Button>}
           </>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, Bell, Menu, Trash2, RotateCcw, Ship, UserRound, BarChart3 } from 'lucide-react';
+import { Search, Bell, Menu, Trash2, RotateCcw, Ship, UserRound, BarChart3, ScanLine } from 'lucide-react';
 import yachtcountLogo from '@/assets/yachtcount-logo.png';
 import ThemeToggle from './ThemeToggle';
 import { CrewPanel } from './CrewPanel';
@@ -24,6 +24,7 @@ interface HeaderProps {
   onLogout?: () => void;
   canManageNotifications?: boolean;
   onOpenReports?: () => void;
+  onOpenScanner?: () => void;
 }
 const Header = ({
   activeTab,
@@ -38,7 +39,8 @@ const Header = ({
   onRestoreItem,
   onLogout,
   canManageNotifications = false,
-  onOpenReports
+  onOpenReports,
+  onOpenScanner
 }: HeaderProps) => {
   const [showSearch, setShowSearch] = useState(false);
   const formatTimestamp = (timestamp: string) => {
@@ -87,6 +89,7 @@ const Header = ({
           </>)}
 
          <div className="flex shrink-0 items-center gap-0 md:gap-1">
+           {onOpenScanner && <Button title="Scan locker QR" aria-label="Scan locker QR" variant="ghost" size="icon" className="h-9 w-9 md:h-10 md:w-10 text-primary-foreground hover:bg-sidebar-accent" onClick={onOpenScanner}><ScanLine className="h-5 w-5" /></Button>}
            <div className="hidden items-center gap-1 md:flex">
           <ProvisionVesselPanel />
           <CrewPanel />

@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { useCrew } from '@/hooks/useCrew';
 import { CrewPanel } from '@/components/CrewPanel';
 import { resolveLockerLink } from '@/lib/lockerQr';
+import { resolveLockerScan } from '@/lib/lockerScan';
+import LockerScanner from '@/components/LockerScanner';
 
 interface IndexProps {
   onLogout?: () => void;
@@ -32,6 +34,7 @@ const Index = ({ onLogout }: IndexProps) => {
   const [lockerLinkApplied, setLockerLinkApplied] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('stock');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
 
   // Keep the sidebar rail starting exactly below the sticky header.
@@ -139,6 +142,7 @@ const Index = ({ onLogout }: IndexProps) => {
       {/* Header */}
       <Header
         activeTab={activeTab}
+        onOpenScanner={() => setScannerOpen(true)}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         onMenuClick={() => setSidebarOpen(true)}
@@ -152,6 +156,19 @@ const Index = ({ onLogout }: IndexProps) => {
         vesselName={crew.vesselName}
         crewRole={crew.owner ? 'Admin' : crew.canDeleteItems ? 'Junior admin' : 'Crew member'}
       />
+      <LockerScanner open={scannerOpen} onOpenChange={setScannerOpen} onScan={text => {
+        const location = resolveLockerScan(text, hierarchy.stores, hierarchy.lockers);
+        if (!location) return false;
+        setSelectedStore(location.store);
+        setSelectedLocker(location.locker);
+        setSelectedBox('');
+        setSearchTerm('');
+        setActiveTab('stock');
+        setSidebarOpen(false);
+        localStorage.setItem('yc_last_store', location.store);
+        toast.success('Locker opened');
+        return true;
+      }} />
 
       <div className="flex flex-1 relative">
         {/* Sidebar */}

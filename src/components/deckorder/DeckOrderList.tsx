@@ -1,6 +1,6 @@
 import { useEditAutosave, SaveResult } from '@/hooks/useEditAutosave';
 import EditSaveStatus from '@/components/EditSaveStatus';
-import { printTypographyCss } from '@/lib/typography';
+import { buildDeckOrderReportHtml } from '@/lib/deckOrderReport';
 import { useMemo, useRef, useState } from 'react';
 import Attachments from '@/components/Attachments';
 import {
@@ -45,6 +45,7 @@ import {
 import { DeckOrderItem } from '@/types/inventory';
 
 interface DeckOrderListProps {
+  vesselName?: string;
   items: DeckOrderItem[];
   onAddItem: (item: Omit<DeckOrderItem, 'id'>) => void;
   onUpdateItem: (id: number, updates: Partial<Omit<DeckOrderItem, 'id'>>) => SaveResult;
@@ -73,7 +74,7 @@ const supplierUrl = (link: string) => {
   }
 };
 
-const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAll, canDelete = false }: DeckOrderListProps) => {
+const DeckOrderList = ({ items, vesselName = '', onAddItem, onUpdateItem, onDeleteItem, onClearAll, canDelete = false }: DeckOrderListProps) => {
   const [sortOption, setSortOption] = useState<SortOption>('default');
   const [dialog, setDialog] = useState<{ kind: 'closed' } | { kind: 'add' } | { kind: 'edit'; item: DeckOrderItem }>({ kind: 'closed' });
   const [form, setForm] = useState(emptyForm);
@@ -147,109 +148,14 @@ const DeckOrderList = ({ items, onAddItem, onUpdateItem, onDeleteItem, onClearAl
       return;
     }
 
-    const currentDate = new Date().toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Deck Order - ${currentDate}</title>
-        <style>
-          ${printTypographyCss}
-          * { box-sizing: border-box; }
-          body { padding: 20px; margin: 0; }
-          h1 { color: #1a365d; margin-bottom: 5px; font-size: 20px; }
-          .date { color: #666; margin-bottom: 20px; font-size: 13px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: fixed; }
-          th { background-color: #5f8b9a; color: white; padding: 8px 6px; text-align: left; font-size: 11px; }
-          td { padding: 7px 6px; border-bottom: 1px solid #ddd; font-size: 11px; word-wrap: break-word; overflow-wrap: break-word; }
-          tr:nth-child(even) { background-color: #f9f9f9; }
-          col.col-product { width: 30%; }
-          col.col-colour { width: 15%; }
-          col.col-size { width: 15%; }
-          col.col-qty { width: 10%; }
-          col.col-link { width: 30%; }
-          .footer { margin-top: 30px; text-align: center; color: #666; font-size: 11px; }
-          a { color: #5f8b9a; word-break: break-all; font-size: 10px; }
-          .back-btn { 
-            position: fixed;
-            top: 20px; 
-            right: 20px; 
-            padding: 10px 20px; 
-            background: #5f8b9a; 
-            color: white; 
-            border: none; 
-            border-radius: 6px; 
-            cursor: pointer;
-            font-size: 14px;
-            z-index: 1000;
-          }
-          .back-btn:hover { background: #4a7585; }
-          .action-btns {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            display: flex;
-            gap: 10px;
-            z-index: 1000;
-          }
-          @media print { 
-            .action-btns { display: none; } 
-          }
-        </style>
-      </head>
-      <body>
-        <div class="action-btns">
-          <button class="back-btn" onclick="window.print()">🖨️ Print / Save PDF</button>
-          <button class="back-btn" onclick="window.close()">✕ Close</button>
-        </div>
-        <h1>YachtCount - Deck Order</h1>
-        <p class="date">Generated: ${currentDate}</p>
-        <table>
-          <colgroup>
-            <col class="col-product" />
-            <col class="col-colour" />
-            <col class="col-size" />
-            <col class="col-qty" />
-            <col class="col-link" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Colour</th>
-              <th>Size</th>
-              <th>Quantity</th>
-              <th>Link</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${items.map(item => `
-              <tr>
-                <td>${item.productName}</td>
-                <td>${item.colour || '-'}</td>
-                <td>${item.size || '-'}</td>
-                <td>${item.quantity}</td>
-                <td>${item.link ? `<a href="${item.link}" target="_blank">${item.link}</a>` : '-'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-        <div class="footer">
-          <p>Total Items: ${items.length}</p>
-          <p>Professional Inventory Systems for Maritime Excellence.</p>
-        </div>
-      </body>
-      </html>
-    `;
+    const htmlContent = buildDeckOrderReportHtml(items, vesselName);
 
     const printWindow = window.open('', '_blank');
     if (printWindow) {
       printWindow.document.write(htmlContent);
       printWindow.document.close();
+    } else {
+      alert('Please allow pop-ups to open the Deck Order report.');
     }
   };
 

@@ -1,3 +1,4 @@
+- [ ] Match Deck Order PDF to Stock Take and verify export, supplier links and multi-page A4 output.
 - [x] Redesign login in Maritime Bridge Dark with navy gradients, integrated branding, clear fields and a password visibility toggle. Desktop, tablet, 390px/320px phone layouts, dark theme, password toggle and session checkbox verified; actual account sign-in not exercised.
 - [x] Simplify Manage locations into linked desktop columns and phone drill-down, with child counts, compact add forms, row action menus and optional box search. Sample navigation, rename, move, safe-delete controls and desktop/phone/dark layouts verified; all 167 tests pass. Live vessel saves and QR printing were not exercised.
 - [x] Add current-box expected confirmation and count steppers, preserving entered counts/drafts and other boxes; sample desktop/tablet/390px/320px controls verified and all 166 tests passed. Live vessel count saves were not exercised.

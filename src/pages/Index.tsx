@@ -214,6 +214,7 @@ const Index = ({ onLogout }: IndexProps) => {
 
             {activeTab === 'deckOrder' && (
               <DeckOrderList
+                vesselName={crew.vesselName}
                 items={orderItems}
                 onAddItem={addOrderItem}
                 onUpdateItem={updateOrderItem}

@@ -147,6 +147,30 @@
 }
 
 @layer components {
+  /* A self-contained maritime palette: sign-in stays dark without changing app themes. */
+  .login-screen {
+    --background: 220 51% 9%;
+    --foreground: 215 30% 96%;
+    --card: 220 44% 15%;
+    --card-foreground: 215 30% 96%;
+    --primary: 210 90% 55%;
+    --primary-foreground: 0 0% 100%;
+    --muted: 220 35% 20%;
+    --muted-foreground: 215 21% 72%;
+    --border: 218 27% 27%;
+    --input: 218 27% 30%;
+    --ring: 210 90% 62%;
+    --destructive: 0 85% 74%;
+    background:
+      radial-gradient(ellipse at 25% 20%, hsl(var(--primary) / 0.12), transparent 55%),
+      radial-gradient(ellipse at 85% 85%, hsl(var(--card) / 0.9), transparent 60%),
+      hsl(var(--background));
+  }
+
+  .login-card {
+    box-shadow: 0 24px 80px hsl(var(--background) / 0.65), inset 0 1px 0 hsl(var(--foreground) / 0.04);
+  }
+
   /* Sidebar vertical text */
   .vertical-text {
     writing-mode: vertical-lr;

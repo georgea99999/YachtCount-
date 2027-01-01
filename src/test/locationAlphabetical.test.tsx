@@ -16,8 +16,8 @@ describe('automatic location management sorting',()=>{
     const text=screen.getByRole('dialog').textContent!;
     expect(text.indexOf('Alpha Store')).toBeLessThan(text.indexOf('Zulu Store'));
     expect(text.indexOf('Locker 2')).toBeLessThan(text.indexOf('Locker 10'));
-    expect(text.indexOf('A1')).toBeLessThan(text.indexOf('A2'));
-    expect(text.indexOf('A2')).toBeLessThan(text.indexOf('A10'));
+    const boxNames=within(screen.getByRole('region',{name:'Boxes / shelves'})).getAllByText(/^A(1|2|10)$/).map(e=>e.textContent);
+    expect(boxNames).toEqual(['A1','A2','A10']);
   });
   it('lists only the boxes of the locker that is opened',()=>{
     show();

@@ -228,6 +228,7 @@ const Index = ({ onLogout }: IndexProps) => {
 
             {activeTab === 'reports' && crew.canDeleteItems && (
               <MonthlyReport
+                vesselName={crew.vesselName}
                 usageHistory={usageHistory}
                 availableMonths={availableMonths}
                 getMonthlyUsage={getMonthlyUsage}

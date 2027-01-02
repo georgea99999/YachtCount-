@@ -41,7 +41,7 @@ td{padding:5px 8px;border-bottom:1px solid #edf1f4;vertical-align:top;overflow-w
 .n{text-align:center;font-variant-numeric:tabular-nums}.q{font-weight:700}.m{color:#6b7a8c;margin-top:2px;font-size:9px}
 a{display:inline-block;color:#477582;background:#edf4f6;border:1px solid #dbe6eb;border-radius:4px;padding:2px 5px;font-size:9px;text-decoration:none;overflow-wrap:anywhere;max-width:100%}
 .ft{margin-top:12px;display:flex;justify-content:space-between;gap:12px;color:#6b7a8c;font-size:8.5px;border-top:1px solid #dbe3ea;padding-top:6px;break-inside:avoid}
-@media screen and (max-width:480px){body{padding:78px 12px 16px}.nav{padding:8px 12px}.nav button{padding:7px 9px;margin-left:4px}.nav>b{font-size:11px}.st{padding:5px}.st span{font-size:7px}.ft{flex-wrap:wrap}}
+@media screen and (max-width:480px){body{padding:78px 12px 16px}.nav{padding:8px 12px}.nav button{padding:7px 9px;margin-left:4px}.nav>b{font-size:11px}.st{padding:5px}.st span{font-size:7px}th{font-size:7px;padding:6px 4px;letter-spacing:.02em}.ft{flex-wrap:wrap}}
 @media print{.nav{display:none}body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div class="nav"><b>Deck Order Report</b><div><button onclick="window.print()">Print / Save PDF</button><button class="x" onclick="window.close()">Close</button></div></div>
